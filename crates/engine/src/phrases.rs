@@ -22,6 +22,9 @@
 //! A section is a drop when its bass and level come close
 //! to the track's strongest section's, and a chorus (main groove) when they
 //! are a little further off; the others are named by where they fall. Neighbours of the same kind merge.
+//! The optional parameters can also add 16-step sub-bar changes, recurrence/lag
+//! novelty and a local-maximum prominence gate to the boundary evidence
+//! (phrase-bench experiments; all off by default).
 //!
 //! The method follows the research in the project notes
 //! (phrase-analysis-review.md); it was written for openDJ.
@@ -243,6 +246,15 @@ pub struct Params {
     /// back to the 8/16-bar prior as a preference when the music gives no
     /// period).
     pub period: Option<usize>,
+    /// Weight of 16-step sub-bar level changes added to the boundary
+    /// evidence; 0 leaves them out (the default).
+    pub subbar_weight: f32,
+    /// Weight of recurrence/lag novelty added to the boundary evidence; 0
+    /// leaves it out (the default).
+    pub recurrence_weight: f32,
+    /// Minimum local-maximum prominence (0..1) of a boundary for its
+    /// evidence to count; 0 keeps all evidence (the default).
+    pub boundary_gate: f32,
 }
 
 impl Default for Params {
@@ -255,9 +267,16 @@ impl Default for Params {
             snap: true,
             phase: None,
             period: None,
+            subbar_weight: 0.0,
+            recurrence_weight: 0.0,
+            boundary_gate: 0.0,
         }
     }
 }
+
+/// Equal sub-bar steps measured for each bar, for finer features than the
+/// bar's mean.
+pub const SUBBAR_STEPS: usize = 16;
 
 /// What the detector measures in each whole bar of a track.
 #[derive(Clone, Debug)]
@@ -271,6 +290,9 @@ pub struct BarFeatures {
     pub kicks: Vec<f32>,
     /// Each bar's chroma, unit length; None without one.
     pub chroma: Option<Vec<[f32; 12]>>,
+    /// Low, mid and high levels in [`SUBBAR_STEPS`] equal steps of each bar,
+    /// scaled with the same band factors as `levels`.
+    pub steps: Vec<[[f32; 3]; SUBBAR_STEPS]>,
 }
 
 /// The track's bars and what they sound like; None without a tempo or
@@ -289,6 +311,7 @@ pub fn bar_features(track: &Track) -> Option<BarFeatures> {
     let mut ends = Vec::new();
     let mut levels = Vec::new();
     let mut kicks = Vec::new();
+    let mut steps = Vec::new();
     let slice = |s: f64| ((s * wave.bins_per_second) as usize).min(slices.len());
     loop {
         let beat = first + bar * starts.len() as f64;
@@ -307,15 +330,40 @@ pub fn bar_features(track: &Track) -> Option<BarFeatures> {
                 *s += (bin[4 + k] as f32 / 255.0).powi(2);
             }
         }
+        let mut bar_steps = [[0f32; 3]; SUBBAR_STEPS];
+        for (k, step) in bar_steps.iter_mut().enumerate() {
+            let step_a = i + (j - i) * k / SUBBAR_STEPS;
+            let step_b = (i + (j - i) * (k + 1) / SUBBAR_STEPS)
+                .max(step_a + 1)
+                .min(j);
+            let step_a = step_a.min(j - 1);
+            let mut step_sum = [0f32; 3];
+            for bin in &slices[step_a..step_b] {
+                for (band, s) in step_sum.iter_mut().enumerate() {
+                    *s += (bin[4 + band] as f32 / 255.0).powi(2);
+                }
+            }
+            let count = (step_b - step_a).max(1) as f32;
+            *step = step_sum.map(|s| s / count);
+        }
         starts.push(a);
         ends.push(b);
         levels.push(sum.map(|s| s / (j - i) as f32));
         kicks.push(kick(slices, bar, |b| slice(track.seconds_at(beat + b))));
+        steps.push(bar_steps);
     }
     if levels.len() < MIN_TRACK_BARS {
         return None;
     }
-    normalise(&mut levels);
+    let scales = band_scales(&levels);
+    scale_levels(&mut levels, scales);
+    for bar_steps in &mut steps {
+        for step in bar_steps.iter_mut() {
+            for (k, value) in step.iter_mut().enumerate() {
+                *value /= scales[k];
+            }
+        }
+    }
     normalise_one(&mut kicks);
     let chroma = bar_chroma(&wave.chroma, &starts, &ends);
     Some(BarFeatures {
@@ -323,6 +371,7 @@ pub fn bar_features(track: &Track) -> Option<BarFeatures> {
         levels,
         kicks,
         chroma,
+        steps,
     })
 }
 
@@ -337,7 +386,7 @@ pub fn detect_bars(f: &BarFeatures, params: &Params) -> Vec<Phrase> {
         .chroma
         .as_deref()
         .map_or_else(|| vec![0.0; f.levels.len()], novelty);
-    let boundary = boundary_evidence(f, &novelty);
+    let boundary = boundary_for(f, &novelty, params);
     let (period, _, phase) = resolved_grid(f, &novelty, params);
     let cuts = segment(&f.levels, &boundary, phase, period, params);
     from_cuts_with_period(f, &cuts, params.snap, period, params.phase.is_none())
@@ -705,13 +754,21 @@ fn normalise_one(v: &mut [f32]) {
     v.iter_mut().for_each(|x| *x /= top);
 }
 
-/// Scales each band so the track's loud bars (90th percentile) are 1.
-fn normalise(levels: &mut [[f32; 3]]) {
-    for k in 0..3 {
+/// The per-band factors that scale the track's loud bars (90th percentile)
+/// to 1.
+fn band_scales(levels: &[[f32; 3]]) -> [f32; 3] {
+    [0, 1, 2].map(|k| {
         let mut v: Vec<f32> = levels.iter().map(|l| l[k]).collect();
         v.sort_by(f32::total_cmp);
-        let top = v[(v.len() - 1) * 9 / 10].max(1e-6);
-        levels.iter_mut().for_each(|l| l[k] /= top);
+        v[(v.len() - 1) * 9 / 10].max(1e-6)
+    })
+}
+
+fn scale_levels(levels: &mut [[f32; 3]], scales: [f32; 3]) {
+    for l in levels.iter_mut() {
+        for (k, value) in l.iter_mut().enumerate() {
+            *value /= scales[k];
+        }
     }
 }
 
@@ -1057,6 +1114,47 @@ pub fn harmony_novelty(f: &BarFeatures) -> Vec<f32> {
         .map_or_else(|| vec![0.0; f.levels.len()], novelty)
 }
 
+/// Each bar as one vector: weighted band levels, kick, then chroma scaled
+/// by `chroma_weight` (zeros without chroma).
+pub fn feature_vectors(f: &BarFeatures, chroma_weight: f32) -> Vec<Vec<f32>> {
+    let w = [1.5f32, 1.0, 0.7];
+    (0..f.levels.len())
+        .map(|i| {
+            let mut v: Vec<f32> = (0..3).map(|k| w[k] * f.levels[i][k]).collect();
+            v.push(f.kicks.get(i).copied().unwrap_or(0.0).min(2.0));
+            match &f.chroma {
+                Some(c) => v.extend(c[i].iter().map(|x| x * chroma_weight)),
+                None => v.extend([0.0; 12]),
+            }
+            v
+        })
+        .collect()
+}
+
+/// Each bar's [`SUBBAR_STEPS`] steps of weighted band levels, then kick
+/// and chroma as in [`feature_vectors`].
+pub fn subbar_vectors(f: &BarFeatures, chroma_weight: f32) -> Vec<Vec<f32>> {
+    let w = [1.5f32, 1.0, 0.7];
+    (0..f.levels.len())
+        .map(|i| {
+            let fallback = [[f.levels[i][0], f.levels[i][1], f.levels[i][2]]; SUBBAR_STEPS];
+            let bar = f.steps.get(i).unwrap_or(&fallback);
+            let mut v = Vec::with_capacity(SUBBAR_STEPS * 3 + 13);
+            for step in bar {
+                for (k, weight) in w.iter().enumerate() {
+                    v.push(weight * step[k]);
+                }
+            }
+            v.push(f.kicks.get(i).copied().unwrap_or(0.0).min(2.0));
+            match &f.chroma {
+                Some(c) => v.extend(c[i].iter().map(|x| x * chroma_weight)),
+                None => v.extend([0.0; 12]),
+            }
+            v
+        })
+        .collect()
+}
+
 /// Candidate phrase periods are whole bars, from 4 to 32, with at least
 /// three repeats in the track; the smallest strong period wins a near tie
 /// among the candidates (4 over 8 over 16).
@@ -1099,25 +1197,302 @@ impl PeriodEstimate {
 /// Boundary evidence: the harmony, level and kick changes the period and
 /// phase are measured on, each scaled by its strongest change and averaged
 /// so one measure's units do not dominate; 0..1 per bar.
-fn boundary_evidence(f: &BarFeatures, harmony: &[f32]) -> Vec<f32> {
+pub fn boundary_evidence(f: &BarFeatures, harmony: &[f32]) -> Vec<f32> {
+    boundary_evidence_weighted(f, harmony, &[])
+}
+
+fn boundary_evidence_weighted(
+    f: &BarFeatures,
+    harmony: &[f32],
+    extras: &[(Vec<f32>, f32)],
+) -> Vec<f32> {
     let level = level_changes(&f.levels);
     let kick = kick_changes(&f.kicks);
     let mut sig = vec![0.0f32; f.levels.len()];
-    let mut active = 0usize;
-    for curve in [harmony, &level, &kick] {
+    let mut total = 0.0f32;
+    let mut add = |curve: &[f32], weight: f32| {
         let top = curve.iter().copied().fold(0.0f32, f32::max);
-        if top <= 1e-6 {
-            continue;
+        if top <= 1e-6 || weight <= 0.0 {
+            return;
         }
-        active += 1;
+        total += weight;
         for (s, &v) in sig.iter_mut().zip(curve) {
-            *s += v / top;
+            *s += weight * v / top;
         }
+    };
+    add(harmony, 1.0);
+    add(&level, 1.0);
+    add(&kick, 1.0);
+    for (curve, weight) in extras {
+        add(curve, *weight);
     }
-    if active > 0 {
-        sig.iter_mut().for_each(|s| *s /= active as f32);
+    if total > 0.0 {
+        sig.iter_mut().for_each(|s| *s /= total);
     }
     sig
+}
+
+fn boundary_for(f: &BarFeatures, harmony: &[f32], params: &Params) -> Vec<f32> {
+    let mut extras = Vec::new();
+    if params.subbar_weight > 0.0 {
+        extras.push((subbar_changes(f), params.subbar_weight));
+    }
+    if params.recurrence_weight > 0.0 {
+        extras.push((recurrence_novelty(f), params.recurrence_weight));
+    }
+    let mut sig = boundary_evidence_weighted(f, harmony, &extras);
+    if params.boundary_gate > 0.0 {
+        let confidence = boundary_confidence_from(f, &sig);
+        for (value, confidence) in sig.iter_mut().zip(confidence) {
+            if confidence < params.boundary_gate {
+                *value = 0.0;
+            }
+        }
+    }
+    sig
+}
+
+/// Per-bar evidence of a change in the 16 sub-bar steps, 0 at bar 0.
+pub fn subbar_changes(f: &BarFeatures) -> Vec<f32> {
+    let n = f.levels.len();
+    let mut out = vec![0.0f32; n];
+    let weight_sum: f32 = BAND_WEIGHT.iter().sum();
+    for (i, value) in out.iter_mut().enumerate().skip(1) {
+        let (Some(before), Some(after)) = (f.steps.get(i - 1), f.steps.get(i)) else {
+            continue;
+        };
+        let d: f32 = before
+            .iter()
+            .zip(after)
+            .map(|(a, b)| {
+                (0..3)
+                    .map(|k| BAND_WEIGHT[k] * (b[k] - a[k]).powi(2))
+                    .sum::<f32>()
+            })
+            .sum();
+        *value = (d / (SUBBAR_STEPS as f32 * weight_sum)).sqrt();
+    }
+    out
+}
+
+fn median_bar_seconds(starts: &[f64]) -> f64 {
+    let mut spans: Vec<f64> = starts
+        .windows(2)
+        .map(|w| w[1] - w[0])
+        .filter(|s| s.is_finite() && *s > 1e-3)
+        .collect();
+    if spans.is_empty() {
+        return 1.0;
+    }
+    spans.sort_by(f64::total_cmp);
+    spans[spans.len() / 2]
+}
+
+/// Boundary confidence: at each bar's local maximum of `sig`, how far it
+/// rises above the mean evidence in the 12 s either side; 0 elsewhere.
+fn boundary_confidence_from(f: &BarFeatures, sig: &[f32]) -> Vec<f32> {
+    let n = sig.len();
+    let mut out = vec![0.0f32; n];
+    if n < 3 {
+        return out;
+    }
+    let bar_s = median_bar_seconds(&f.starts);
+    let radius = ((12.0 / bar_s).round() as usize).clamp(1, n - 1);
+    for i in 1..n {
+        let prev = sig[i - 1];
+        let next = sig.get(i + 1).copied().unwrap_or(0.0);
+        if sig[i] < prev || sig[i] <= next {
+            continue;
+        }
+        let lo = i.saturating_sub(radius).max(1);
+        let hi = (i + radius + 1).min(n);
+        let mut sum = 0.0f32;
+        let mut count = 0usize;
+        for &v in &sig[lo..i] {
+            sum += v;
+            count += 1;
+        }
+        for &v in &sig[i + 1..hi] {
+            sum += v;
+            count += 1;
+        }
+        if count > 0 {
+            out[i] = (sig[i] - sum / count as f32).max(0.0);
+        }
+    }
+    out
+}
+
+/// Boundary confidence of the default evidence, per bar (see
+/// [`boundary_confidence_from`]); for diagnostics.
+pub fn boundary_confidence(f: &BarFeatures) -> Vec<f32> {
+    let harmony = harmony_novelty(f);
+    let sig = boundary_evidence(f, &harmony);
+    boundary_confidence_from(f, &sig)
+}
+
+fn log_normalise(vectors: &[Vec<f32>]) -> Vec<Vec<f32>> {
+    if vectors.is_empty() || vectors[0].is_empty() {
+        return vectors.to_vec();
+    }
+    let dims = vectors[0].len();
+    let min = vectors
+        .iter()
+        .flat_map(|v| v.iter())
+        .copied()
+        .fold(f32::INFINITY, f32::min);
+    let mut max = vec![0.0f32; dims];
+    for v in vectors {
+        for (k, &x) in v.iter().enumerate() {
+            let shifted = (x - min + 0.1).max(1e-6);
+            max[k] = max[k].max(shifted);
+        }
+    }
+    vectors
+        .iter()
+        .map(|v| {
+            v.iter()
+                .enumerate()
+                .map(|(k, &x)| {
+                    let shifted = (x - min + 0.1).max(1e-6);
+                    let normalised = (shifted / max[k].max(1e-6)).clamp(1e-6, 1.0);
+                    80.0 * normalised.log10()
+                })
+                .collect()
+        })
+        .collect()
+}
+
+fn gaussian_window(n: usize) -> Vec<f32> {
+    if n <= 1 {
+        return vec![1.0];
+    }
+    let window: Vec<f32> = (0..n)
+        .map(|i| {
+            let x = -1.0 + 2.0 * i as f32 / (n - 1) as f32;
+            (-x * x / (2.0 * 0.16)).exp()
+        })
+        .collect();
+    let sum: f32 = window.iter().sum();
+    window.into_iter().map(|v| v / sum).collect()
+}
+
+fn vector_dist2(a: &[f32], b: &[f32]) -> f32 {
+    a.iter().zip(b).map(|(x, y)| (x - y) * (x - y)).sum()
+}
+
+/// Serrà et al.'s structural features novelty on bar vectors: a recurrence
+/// plot from mutual nearest neighbours, its circular time-lag matrix
+/// smoothed on both axes, and the distance between adjacent columns,
+/// normalised to 0..1. The result is indexed by bar (0 at bar 0).
+pub fn structural_novelty(vectors: &[Vec<f32>], bar_seconds: f64) -> Vec<f32> {
+    let n = vectors.len();
+    let mut out = vec![0.0f32; n];
+    if n < 8 || vectors[0].is_empty() {
+        return out;
+    }
+    let x = log_normalise(vectors);
+    let bar_s = bar_seconds.max(0.05);
+    let m = ((2.5 / bar_s).round() as usize + 1).max(2).min(n - 2);
+    if m < 2 || x.len() < m + 2 {
+        return out;
+    }
+    let emb: Vec<Vec<f32>> = (0..=n - m)
+        .map(|i| x[i..i + m].iter().flat_map(|v| v.iter().copied()).collect())
+        .collect();
+    let en = emb.len();
+    let knn = ((0.03 * en as f64).round() as usize)
+        .max(1)
+        .min(en.saturating_sub(1));
+    let near: Vec<Vec<usize>> = (0..en)
+        .map(|i| {
+            let mut dists: Vec<(f32, usize)> = (0..en)
+                .filter(|&j| j.abs_diff(i) > 1)
+                .map(|j| (vector_dist2(&emb[i], &emb[j]), j))
+                .collect();
+            dists.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+            dists.into_iter().take(knn).map(|(_, j)| j).collect()
+        })
+        .collect();
+    let mut rec = vec![vec![0f32; en]; en];
+    for (i, neighbours) in near.iter().enumerate() {
+        for &j in neighbours {
+            if near[j].contains(&i) {
+                rec[i][j] = 1.0;
+            }
+        }
+    }
+    // Circular time-lag transforms: L[i][j] = R[(i + j) % en][j].
+    let mut lag = vec![vec![0f32; en]; en];
+    for j in 0..en {
+        for i in 0..en {
+            lag[i][j] = rec[(i + j) % en][j];
+        }
+    }
+    let lag_kernel = gaussian_window((0.3 / bar_s).round().max(1.0) as usize);
+    let time_kernel = gaussian_window((32.0 / bar_s).round().max(1.0) as usize);
+    let lag_radius = (lag_kernel.len() - 1) as isize / 2;
+    let time_radius = (time_kernel.len() - 1) as isize / 2;
+    let mut smoothed = vec![vec![0f32; en]; en];
+    for (i, row) in smoothed.iter_mut().enumerate() {
+        for (j, slot) in row.iter_mut().enumerate() {
+            let mut sum = 0.0f32;
+            for (o, &weight) in lag_kernel.iter().enumerate() {
+                let index = (i as isize + o as isize - lag_radius).rem_euclid(en as isize) as usize;
+                sum += weight * lag[index][j];
+            }
+            *slot = sum;
+        }
+    }
+    let mut sf = vec![vec![0f32; en]; en];
+    for (i, row) in sf.iter_mut().enumerate() {
+        for (j, slot) in row.iter_mut().enumerate() {
+            let mut sum = 0.0f32;
+            for (o, &weight) in time_kernel.iter().enumerate() {
+                let index = j as isize + o as isize - time_radius;
+                if index >= 0 && (index as usize) < en {
+                    sum += weight * smoothed[i][index as usize];
+                }
+            }
+            *slot = sum;
+        }
+    }
+    let mut novelty: Vec<f32> = (0..en - 1)
+        .map(|c| {
+            (0..en)
+                .map(|i| {
+                    let d = sf[i][c + 1] - sf[i][c];
+                    d * d
+                })
+                .sum::<f32>()
+                .sqrt()
+        })
+        .collect();
+    let min = novelty.iter().copied().fold(f32::INFINITY, f32::min);
+    let max = novelty.iter().copied().fold(0.0f32, f32::max);
+    let span = max - min;
+    if span > 1e-9 {
+        for v in &mut novelty {
+            *v = (*v - min) / span;
+        }
+    } else {
+        novelty.fill(0.0);
+    }
+    let shift = (m - 1) / 2 + 1;
+    for (i, &value) in novelty.iter().enumerate() {
+        let bar = i + shift;
+        if bar < n {
+            out[bar] = out[bar].max(value);
+        }
+    }
+    out
+}
+
+/// Recurrence/lag novelty of the bar features, for phrase-bench and the
+/// detector's optional recurrence evidence.
+pub fn recurrence_novelty(f: &BarFeatures) -> Vec<f32> {
+    let bar_s = median_bar_seconds(&f.starts);
+    structural_novelty(&feature_vectors(f, 0.6), bar_s)
 }
 
 /// The combined change curve the period is measured on.
@@ -1253,11 +1628,13 @@ mod tests {
     }
 
     fn features(levels: Vec<[f32; 3]>, kicks: Vec<f32>) -> BarFeatures {
+        let steps = levels.iter().map(|level| [*level; SUBBAR_STEPS]).collect();
         BarFeatures {
             starts: (0..levels.len()).map(|i| i as f64).collect(),
             levels,
             kicks,
             chroma: None,
+            steps,
         }
     }
 
@@ -2352,5 +2729,73 @@ mod tests {
         let c = &t.waveform.chroma;
         assert!(c.per_second > 1.0 && c.per_second < 2.0, "{}", c.per_second);
         assert!((c.steps.len() as f64 / c.per_second - 32.0 * bar).abs() < 2.0);
+    }
+
+    #[test]
+    fn subbar_changes_see_pattern_changes_within_a_bar() {
+        let mut f = features(vec![[0.5, 0.5, 0.5]; 3], vec![0.0; 3]);
+        assert_eq!(subbar_changes(&f), vec![0.0, 0.0, 0.0]);
+        f.steps[1][0] = [1.0, 0.5, 0.5];
+        f.steps[1][8] = [0.0, 0.5, 0.5];
+        let changes = subbar_changes(&f);
+        assert_eq!(changes[0], 0.0);
+        assert!(changes[1] > 0.0 && changes[2] > 0.0, "{changes:?}");
+    }
+
+    #[test]
+    fn boundary_confidence_gates_weak_boundaries() {
+        let n = 64;
+        let mut levels = vec![[0.2, 0.2, 0.2]; n];
+        levels[32..].fill([0.8, 0.8, 0.8]);
+        let f = features(levels, vec![0.0; n]);
+        let harmony = vec![0.0; n];
+        let confidence = boundary_confidence(&f);
+        let peak = (0..n)
+            .max_by(|&a, &b| confidence[a].total_cmp(&confidence[b]))
+            .unwrap();
+        assert_eq!(peak, 32, "{confidence:?}");
+        assert!(confidence[32] > 0.5, "{confidence:?}");
+        let kept = boundary_for(
+            &f,
+            &harmony,
+            &Params {
+                boundary_gate: 0.5,
+                ..Params::default()
+            },
+        );
+        assert!(kept[32] > 0.0);
+        let removed = boundary_for(
+            &f,
+            &harmony,
+            &Params {
+                boundary_gate: 1.1,
+                ..Params::default()
+            },
+        );
+        assert!(removed.iter().all(|&v| v == 0.0));
+    }
+
+    #[test]
+    fn structural_novelty_is_finite_and_finds_changes() {
+        let flat = vec![vec![0.5, 0.5, 0.5]; 40];
+        let flat_novelty = structural_novelty(&flat, 1.0);
+        assert!(flat_novelty
+            .iter()
+            .all(|v| v.is_finite() && (0.0..=1.0).contains(v)));
+        let patterns = [[0.9, 0.2, 0.1], [0.1, 0.2, 0.9]];
+        let mut vectors = Vec::new();
+        for section in 0..4 {
+            for _ in 0..20 {
+                vectors.push(patterns[section % 2].to_vec());
+            }
+        }
+        let novelty = structural_novelty(&vectors, 1.0);
+        assert_eq!(novelty.len(), vectors.len());
+        assert!(novelty
+            .iter()
+            .all(|v| v.is_finite() && (0.0..=1.0).contains(v)));
+        let max = novelty.iter().copied().fold(0.0f32, f32::max);
+        assert!((max - 1.0).abs() < 1e-6, "{novelty:?}");
+        assert!(novelty.iter().filter(|&&v| v > 0.1).count() > 10);
     }
 }

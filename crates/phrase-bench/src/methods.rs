@@ -13,24 +13,36 @@
 //! - `scluster`: Laplacian spectral clustering of a bar recurrence graph
 //!   (McFee & Ellis 2014; MSAF "scluster"): bars that sound alike, near or
 //!   far, share a cluster; a cut where the cluster changes.
+//! - `sf`: Serra et al.'s structural features on 16-step bar vectors
+//!   (MSAF "sf"): recurrence plot, circular time-lag matrix, Gaussian
+//!   smoothing, then peaks of the column-difference novelty.
+//! - `cbm`: Correlation Block-Matching (Marmoret et al. 2023; MSAF "cbm"):
+//!   dynamic programming over barwise self-similarity homogeneity with a
+//!   modulo-8/modulo-4 length penalty.
+//! - `label-cluster`: constrained clustering of state histograms into
+//!   segment labels with a minimum duration, then cuts where the label
+//!   changes (MSAF "cc"): a label-clustering segmentation.
 
 use opendj_engine::phrases::{self, BarFeatures, Params, Phrase};
 
 /// Each bar as one vector: weighted bands, kick, then chroma scaled by
 /// `chroma_weight` (zeros without chroma).
 fn vectors(f: &BarFeatures, chroma_weight: f32) -> Vec<Vec<f32>> {
-    let w = [1.5f32, 1.0, 0.7];
-    (0..f.levels.len())
-        .map(|i| {
-            let mut v: Vec<f32> = (0..3).map(|k| w[k] * f.levels[i][k]).collect();
-            v.push(f.kicks[i].min(2.0));
-            match &f.chroma {
-                Some(c) => v.extend(c[i].iter().map(|x| x * chroma_weight)),
-                None => v.extend([0.0; 12]),
-            }
-            v
-        })
-        .collect()
+    phrases::feature_vectors(f, chroma_weight)
+}
+
+fn bar_seconds(f: &BarFeatures) -> f64 {
+    let mut spans: Vec<f64> = f
+        .starts
+        .windows(2)
+        .map(|w| w[1] - w[0])
+        .filter(|s| s.is_finite() && *s > 1e-3)
+        .collect();
+    if spans.is_empty() {
+        return 1.0;
+    }
+    spans.sort_by(f64::total_cmp);
+    spans[spans.len() / 2]
 }
 
 fn dist2(a: &[f32], b: &[f32]) -> f32 {
@@ -346,6 +358,310 @@ pub fn scluster(f: &BarFeatures, k: usize, snap: bool) -> Vec<Phrase> {
     phrases::from_cuts(f, &cuts, snap)
 }
 
+/// Structural features novelty on 16-step bar vectors, at MSAF's fixed
+/// frame hop (one step per frame): recurrence plot, circular time-lag
+/// matrix, Gaussian smoothing, then peaks above 0.05 within about 6 s.
+pub fn sf(f: &BarFeatures, snap: bool) -> Vec<Phrase> {
+    let n = f.levels.len();
+    let steps = phrases::SUBBAR_STEPS;
+    let mut frames = Vec::with_capacity(n * steps);
+    for i in 0..n {
+        let fallback = [[f.levels[i][0], f.levels[i][1], f.levels[i][2]]; phrases::SUBBAR_STEPS];
+        let bar = f.steps.get(i).unwrap_or(&fallback);
+        for step in bar {
+            let mut v = vec![1.5 * step[0], step[1], 0.7 * step[2]];
+            match &f.chroma {
+                Some(c) => v.extend(c[i].iter().map(|x| x * 0.6)),
+                None => v.extend([0.0; 12]),
+            }
+            frames.push(v);
+        }
+    }
+    let frame_s = bar_seconds(f) / steps as f64;
+    let novelty = phrases::structural_novelty(&frames, frame_s);
+    let half = ((3.0 / frame_s).round() as usize).max(1);
+    let mut cuts = vec![0usize];
+    for i in 1..novelty.len() {
+        if novelty[i] <= 0.05 {
+            continue;
+        }
+        let lo = i.saturating_sub(half).max(1);
+        let hi = (i + half + 1).min(novelty.len());
+        if (lo..hi).all(|j| novelty[j] <= novelty[i]) {
+            let bar = (i as f64 / steps as f64).round() as usize;
+            if bar > 0 && bar < n && cuts.last().is_none_or(|&c| c < bar) {
+                cuts.push(bar);
+            }
+        }
+    }
+    phrases::from_cuts(f, &cuts, snap)
+}
+
+fn l2_rows(vectors: &[Vec<f32>]) -> Vec<Vec<f64>> {
+    vectors
+        .iter()
+        .map(|v| {
+            let norm = v
+                .iter()
+                .map(|x| (*x as f64).powi(2))
+                .sum::<f64>()
+                .sqrt()
+                .max(1e-9);
+            v.iter().map(|x| *x as f64 / norm).collect()
+        })
+        .collect()
+}
+
+fn block_score(ssm: &[Vec<f64>], start: usize, len: usize, bands: usize) -> f64 {
+    let mut sum = 0.0f64;
+    for a in 0..len {
+        for b in 0..len {
+            if a == b {
+                continue;
+            }
+            if len < bands || a.abs_diff(b) <= bands {
+                sum += ssm[start + a][start + b];
+            }
+        }
+    }
+    sum / (len * len) as f64
+}
+
+fn cbm_penalty(len: usize) -> f64 {
+    if len == 8 {
+        0.0
+    } else if len.is_multiple_of(4) {
+        0.25
+    } else if len.is_multiple_of(2) {
+        0.5
+    } else {
+        1.0
+    }
+}
+
+/// Correlation Block-Matching on barwise RBF self-similarity, with a
+/// modulo-8/modulo-4 length penalty and bands of 15 bars.
+pub fn cbm(f: &BarFeatures, snap: bool) -> Vec<Phrase> {
+    let rows = l2_rows(&phrases::subbar_vectors(f, 0.6));
+    let n = rows.len();
+    if n < 2 {
+        return Vec::new();
+    }
+    let mut distances = vec![vec![0.0f64; n]; n];
+    let mut values = Vec::with_capacity(n * n / 2);
+    for i in 0..n {
+        for j in i + 1..n {
+            let d = rows[i]
+                .iter()
+                .zip(&rows[j])
+                .map(|(x, y)| (x - y) * (x - y))
+                .sum::<f64>()
+                .sqrt();
+            distances[i][j] = d;
+            distances[j][i] = d;
+            values.push(d);
+        }
+    }
+    let mean = values.iter().sum::<f64>() / values.len().max(1) as f64;
+    let variance =
+        values.iter().map(|d| (d - mean) * (d - mean)).sum::<f64>() / values.len().max(1) as f64;
+    let std = variance.sqrt().max(1e-6);
+    let gamma = 1.0 / (2.0 * std);
+    let mut ssm = vec![vec![0.0f64; n]; n];
+    for i in 0..n {
+        for j in 0..n {
+            ssm[i][j] = (-gamma * distances[i][j] * distances[i][j]).exp();
+        }
+    }
+    let bands = 15usize;
+    let max_size = 32usize.min(n);
+    let eight = 8usize.min(n);
+    let mut max_conv_eight = 0.0f64;
+    for start in 0..=n.saturating_sub(eight) {
+        if eight > 0 {
+            max_conv_eight = max_conv_eight.max(block_score(&ssm, start, eight, bands));
+        }
+    }
+    max_conv_eight = max_conv_eight.max(1e-6);
+    let mut best = vec![f64::NEG_INFINITY; n + 1];
+    let mut from = vec![0usize; n + 1];
+    best[0] = 0.0;
+    for j in 1..=n {
+        for i in j.saturating_sub(max_size)..j {
+            if !best[i].is_finite() {
+                continue;
+            }
+            let len = j - i;
+            let conv = block_score(&ssm, i, len, bands);
+            let score = best[i] + conv * len as f64 - cbm_penalty(len) * max_conv_eight;
+            if score > best[j] {
+                best[j] = score;
+                from[j] = i;
+            }
+        }
+    }
+    let mut cuts = Vec::new();
+    let mut j = n;
+    while j > 0 {
+        let i = from[j];
+        cuts.push(i);
+        if i >= j {
+            break;
+        }
+        j = i;
+    }
+    cuts.reverse();
+    phrases::from_cuts(f, &cuts, snap)
+}
+
+fn standardise(rows: &[Vec<f32>]) -> Vec<Vec<f64>> {
+    if rows.is_empty() {
+        return Vec::new();
+    }
+    let dims = rows[0].len();
+    let n = rows.len() as f64;
+    let mut out: Vec<Vec<f64>> = rows
+        .iter()
+        .map(|r| r.iter().map(|x| *x as f64).collect())
+        .collect();
+    for d in 0..dims {
+        let mean = out.iter().map(|r| r[d]).sum::<f64>() / n;
+        let var = out.iter().map(|r| (r[d] - mean).powi(2)).sum::<f64>() / n;
+        let std = var.sqrt().max(1e-6);
+        for r in &mut out {
+            r[d] = (r[d] - mean) / std;
+        }
+    }
+    out
+}
+
+fn min_duration_labels(cost: &[Vec<f64>], min_dur: usize, penalty: f64) -> Vec<usize> {
+    let t_len = cost.len();
+    if t_len == 0 {
+        return Vec::new();
+    }
+    let types = cost[0].len().max(1);
+    let m = min_dur.clamp(1, t_len);
+    let mut acc = vec![vec![f64::INFINITY; m]; types];
+    for (k, row) in acc.iter_mut().enumerate() {
+        row[0] = cost[0][k];
+    }
+    let mut back = vec![vec![vec![(0usize, 0usize); m]; types]; t_len];
+    for t in 1..t_len {
+        let mut next = vec![vec![f64::INFINITY; m]; types];
+        for k in 0..types {
+            for d in 1..m {
+                if acc[k][d - 1] < next[k][d] {
+                    next[k][d] = acc[k][d - 1];
+                    back[t][k][d] = (k, d - 1);
+                }
+            }
+            if acc[k][m - 1] < next[k][m - 1] {
+                next[k][m - 1] = acc[k][m - 1];
+                back[t][k][m - 1] = (k, m - 1);
+            }
+            let other = (0..types)
+                .filter(|&j| j != k)
+                .map(|j| (acc[j][m - 1] + penalty, j))
+                .min_by(|a, b| a.0.total_cmp(&b.0));
+            if let Some((value, from)) = other {
+                if value < next[k][0] {
+                    next[k][0] = value;
+                    back[t][k][0] = (from, m - 1);
+                }
+            }
+            for value in &mut next[k] {
+                *value += cost[t][k];
+            }
+        }
+        acc = next;
+    }
+    let mut best = (0usize, 0usize, f64::INFINITY);
+    for (k, row) in acc.iter().enumerate() {
+        for (d, &value) in row.iter().enumerate() {
+            if value < best.2 {
+                best = (k, d, value);
+            }
+        }
+    }
+    let mut labels = vec![0usize; t_len];
+    let (mut k, mut d) = (best.0, best.1);
+    for t in (0..t_len).rev() {
+        labels[t] = k;
+        let (pk, pd) = back[t][k][d];
+        k = pk;
+        d = pd;
+    }
+    labels
+}
+
+/// Constrained clustering of bar state histograms into segment types, with
+/// a minimum duration of 4 bars and a change penalty; a cut where the type
+/// changes.
+pub fn label_cluster(f: &BarFeatures, snap: bool) -> Vec<Phrase> {
+    let rows = standardise(&phrases::subbar_vectors(f, 0.6));
+    let n = rows.len();
+    if n < 4 {
+        return Vec::new();
+    }
+    let states = kmeans(&rows, 12.min(n));
+    let window = 5usize;
+    let half = window / 2;
+    let hist: Vec<Vec<f64>> = (0..n)
+        .map(|t| {
+            let lo = t.saturating_sub(half);
+            let hi = (t + window - half).min(n);
+            let mut h = vec![0.0f64; 12.min(n)];
+            for &state in &states[lo..hi] {
+                h[state] += 1.0;
+            }
+            let total: f64 = h.iter().sum();
+            h.iter_mut().for_each(|x| *x /= total.max(1.0));
+            h
+        })
+        .collect();
+    let types = 5.min(n);
+    let mut labels = kmeans(&hist, types);
+    let eps = 1e-9f64;
+    for _ in 0..20 {
+        let mut centroids = vec![vec![0.0f64; hist[0].len()]; types];
+        for (t, &label) in labels.iter().enumerate() {
+            for (c, value) in centroids[label].iter_mut().enumerate() {
+                *value += hist[t][c];
+            }
+        }
+        for (k, centroid) in centroids.iter_mut().enumerate() {
+            let count = labels.iter().filter(|&&l| l == k).count().max(1) as f64;
+            centroid.iter_mut().for_each(|x| *x /= count);
+        }
+        let cost: Vec<Vec<f64>> = hist
+            .iter()
+            .map(|h| {
+                (0..types)
+                    .map(|k| {
+                        h.iter()
+                            .zip(&centroids[k])
+                            .map(|(&v, &c)| v * ((v + eps) / (c + eps)).ln())
+                            .sum()
+                    })
+                    .collect()
+            })
+            .collect();
+        let next = min_duration_labels(&cost, 4, 1.0);
+        if next == labels {
+            break;
+        }
+        labels = next;
+    }
+    let mut cuts = vec![0usize];
+    for i in 1..n {
+        if labels[i] != labels[i - 1] {
+            cuts.push(i);
+        }
+    }
+    phrases::from_cuts(f, &cuts, snap)
+}
+
 /// The named methods, each from a track's bar features to its phrases.
 pub type Method = (&'static str, Box<dyn Fn(&BarFeatures) -> Vec<Phrase>>);
 
@@ -382,10 +698,103 @@ pub fn all(phase: Option<usize>) -> Vec<Method> {
         ("foote", Box::new(|f: &BarFeatures| foote(f, true))),
         ("dp-full", Box::new(|f: &BarFeatures| dp_full(f, 1.2, 0.6))),
         ("scluster", Box::new(|f: &BarFeatures| scluster(f, 5, true))),
+        ("sf", Box::new(|f: &BarFeatures| sf(f, true))),
+        ("cbm", Box::new(|f: &BarFeatures| cbm(f, true))),
+        (
+            "label-cluster",
+            Box::new(|f: &BarFeatures| label_cluster(f, true)),
+        ),
+        (
+            "current-gate",
+            Box::new(current(Params {
+                boundary_gate: 0.05,
+                ..Params::default()
+            })),
+        ),
+        (
+            "current-16step",
+            Box::new(current(Params {
+                subbar_weight: 1.0,
+                ..Params::default()
+            })),
+        ),
+        (
+            "current-recurrence",
+            Box::new(current(Params {
+                recurrence_weight: 1.0,
+                ..Params::default()
+            })),
+        ),
     ]
 }
 
 /// openDJ's detector on bars already measured.
 pub fn detect_bars(f: &BarFeatures, p: &Params) -> Vec<Phrase> {
     phrases::detect_bars(f, p)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn synthetic() -> BarFeatures {
+        let n = 64;
+        let mut levels = vec![[0.3, 0.3, 0.3]; n];
+        let mut kicks = vec![0.0; n];
+        let mut steps = vec![[[0.3, 0.3, 0.3]; phrases::SUBBAR_STEPS]; n];
+        for section in 0..4 {
+            let (level, kick, pattern) = if section % 2 == 0 {
+                (
+                    [0.8, 0.4, 0.2],
+                    1.0,
+                    [[0.8, 0.4, 0.2]; phrases::SUBBAR_STEPS],
+                )
+            } else {
+                (
+                    [0.2, 0.8, 0.6],
+                    0.2,
+                    [[0.2, 0.8, 0.6]; phrases::SUBBAR_STEPS],
+                )
+            };
+            for i in section * 16..(section + 1) * 16 {
+                levels[i] = level;
+                kicks[i] = kick;
+                steps[i] = pattern;
+            }
+        }
+        BarFeatures {
+            starts: (0..n).map(|i| i as f64).collect(),
+            levels,
+            kicks,
+            chroma: None,
+            steps,
+        }
+    }
+
+    fn assert_valid_cuts(bars: &BarFeatures, phrases: &[Phrase], name: &str) {
+        assert!(phrases.len() >= 2, "{name}: {phrases:?}");
+        let mut last = 0;
+        for p in phrases.iter().skip(1) {
+            let bar = p.start.round() as usize;
+            assert!(bar > last && bar < bars.levels.len(), "{name}: {phrases:?}");
+            last = bar;
+        }
+    }
+
+    #[test]
+    fn new_comparison_methods_cut_on_bar_lines() {
+        let f = synthetic();
+        for (name, phrases) in [
+            ("sf", sf(&f, true)),
+            ("cbm", cbm(&f, true)),
+            ("label-cluster", label_cluster(&f, true)),
+        ] {
+            assert_valid_cuts(&f, &phrases, name);
+        }
+        assert_eq!(cbm_penalty(8), 0.0);
+        assert_eq!(cbm_penalty(4), 0.25);
+        assert_eq!(cbm_penalty(16), 0.25);
+        assert_eq!(cbm_penalty(6), 0.5);
+        assert_eq!(cbm_penalty(7), 1.0);
+    }
 }
