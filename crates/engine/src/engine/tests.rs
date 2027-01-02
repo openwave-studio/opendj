@@ -11,6 +11,8 @@ const SR: f64 = 48_000.0;
 
 /// The first demo track at `bpm`, `seconds` long. Preparing one analyses
 /// it, so each kind is prepared once and every test gets its own copy.
+/// The copies share their audio: a test that sets stems or protection on
+/// it, or needs a load the engine tells apart, builds its own `Audio`.
 fn short_track(bpm: f64, seconds: f64) -> Arc<Track> {
     type Made = std::collections::HashMap<(u64, u64), Track>;
     static MADE: std::sync::Mutex<Option<Made>> = std::sync::Mutex::new(None);

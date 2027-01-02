@@ -118,6 +118,7 @@ pub fn parse_steps(steps: &str) -> u32 {
 /// The kits at `rate`. Synthesising them takes a moment, so the last set
 /// made is kept: an engine rebuilt at the same rate (a device change, or
 /// each test's own engine) shares it instead of making it again.
+/// Takes a lock and may synthesise: never call it from the audio callback.
 pub fn build(rate: f64) -> Arc<[Kit]> {
     static LAST: Mutex<Option<(u64, Arc<[Kit]>)>> = Mutex::new(None);
     let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
