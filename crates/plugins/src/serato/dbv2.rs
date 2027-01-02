@@ -25,6 +25,7 @@ use std::path::{Path, PathBuf};
 use opendj_engine::import::{ImportedEntry, ImportedList, ImportedListKind};
 
 use super::library::{self, Asset};
+use super::paths::{drive_roots, join_relative, windows_drive_root};
 use crate::ImportedLibrary;
 
 /// One entry's value.
@@ -91,21 +92,30 @@ fn utf16(b: &[u8]) -> String {
 /// The `_Serato_` folders to read: `main` first, then each mounted
 /// drive's.
 pub fn folders(main: &Path) -> Vec<PathBuf> {
+    folders_in(main, &drive_roots())
+}
+
+fn folders_in(main: &Path, roots: &[PathBuf]) -> Vec<PathBuf> {
     let mut out = vec![main.to_path_buf()];
-    if let Ok(dir) = std::fs::read_dir("/Volumes") {
-        for d in dir.flatten() {
-            let s = d.path().join("_Serato_");
-            if s.join("database V2").is_file() && !out.contains(&s) {
-                out.push(s);
-            }
+    for root in roots {
+        if root == Path::new("/") {
+            continue;
+        }
+        let s = root.join("_Serato_");
+        if s.join("database V2").is_file() && !out.contains(&s) {
+            out.push(s);
         }
     }
     out
 }
 
-/// The drive a `_Serato_` folder's paths start from: the boot drive for
-/// the one in a home folder, else the folder it sits in.
+/// The drive a `_Serato_` folder's paths start from: on Windows that
+/// folder's drive root (`E:\` or `C:\`); on macOS/Unix the volume root
+/// under `/Volumes`, else `/`.
 fn drive_root(serato: &Path) -> PathBuf {
+    if let Some(root) = windows_drive_root(serato) {
+        return root;
+    }
     match serato.parent() {
         Some(p) if serato.starts_with("/Volumes") => p.to_path_buf(),
         _ => PathBuf::from("/"),
@@ -163,10 +173,8 @@ struct Crate {
     paths: Vec<PathBuf>,
 }
 
-/// The crates in `serato`, in `neworder.pref`'s order, then the rest by
-/// name.
-fn crates(serato: &Path) -> Vec<Crate> {
-    let root = drive_root(serato);
+/// Crate names in `serato`, ordered by `neworder.pref` then name.
+fn crate_names(serato: &Path) -> Vec<String> {
     let Ok(dir) = std::fs::read_dir(serato.join("Subcrates")) else {
         return Vec::new();
     };
@@ -186,6 +194,13 @@ fn crates(serato: &Path) -> Vec<Crate> {
         .collect();
     names.sort_by_key(|n| order.iter().position(|o| o == n).unwrap_or(usize::MAX));
     names
+}
+
+/// The crates in `serato`, in `neworder.pref`'s order, then the rest by
+/// name.
+fn crates(serato: &Path) -> Vec<Crate> {
+    let root = drive_root(serato);
+    crate_names(serato)
         .into_iter()
         .filter_map(|n| {
             let data = std::fs::read(serato.join("Subcrates").join(format!("{n}.crate"))).ok()?;
@@ -195,7 +210,7 @@ fn crates(serato: &Path) -> Vec<Crate> {
                     ("otrk", Value::List(f)) => f
                         .iter()
                         .find(|(t, _)| t == "ptrk")
-                        .map(|(_, p)| root.join(p.text().trim_start_matches('/'))),
+                        .map(|(_, p)| join_relative(&root, p.text())),
                     _ => None,
                 })
                 .collect();
@@ -223,7 +238,7 @@ fn tracks(serato: &Path) -> Vec<(Asset, PathBuf)> {
             _ => None,
         })
         .map(|a| {
-            let file = root.join(a.portable_id.trim_start_matches('/'));
+            let file = join_relative(&root, &a.portable_id);
             (a, file)
         })
         .collect()
@@ -232,7 +247,7 @@ fn tracks(serato: &Path) -> Vec<(Asset, PathBuf)> {
 /// What [`read`] would bring in, as a line for the DJ.
 pub fn preview(serato: &[PathBuf]) -> Result<String, String> {
     let tracks: usize = serato.iter().map(|s| tracks(s).len()).sum();
-    let crates: usize = serato.iter().map(|s| crates(s).len()).sum();
+    let crates: usize = serato.iter().map(|s| crate_names(s).len()).sum();
     if tracks == 0 && crates == 0 {
         return Err("can't read Serato's library".into());
     }
@@ -246,29 +261,17 @@ pub fn preview(serato: &[PathBuf]) -> Result<String, String> {
     ))
 }
 
-/// The tracks in the `serato` folders whose files `exists` says are here,
-/// and their crates when `groups` has crates.
-pub fn read(
-    serato: &[PathBuf],
-    groups: &[&str],
-    exists: impl Fn(&Path) -> bool,
-) -> Result<ImportedLibrary, String> {
+/// The crates in the `serato` folders when `groups` has crates, without
+/// looking for their files.
+pub fn lists(serato: &[PathBuf], groups: &[&str]) -> Result<Vec<ImportedList>, String> {
     if !serato.iter().any(|s| s.join("database V2").is_file()) {
         return Err("can't read Serato's library: no database V2".into());
     }
-    let mut out = ImportedLibrary {
-        tracks: Vec::new(),
-        lists: Vec::new(),
-    };
-    for s in serato {
-        for (a, file) in tracks(s) {
-            if exists(&file) {
-                out.tracks.push(library::track(&a, file));
-            }
-        }
-        if groups.contains(&library::CRATES) {
+    let mut out = Vec::new();
+    if groups.contains(&library::CRATES) {
+        for s in serato {
             for c in crates(s) {
-                out.lists.push(ImportedList {
+                out.push(ImportedList {
                     folders: c.folders,
                     name: c.name,
                     kind: ImportedListKind::List,
@@ -286,6 +289,23 @@ pub fn read(
         }
     }
     Ok(out)
+}
+
+/// The tracks in the `serato` folders whose files `exists` says are here,
+/// and their crates when `groups` has crates.
+pub fn read(
+    serato: &[PathBuf],
+    groups: &[&str],
+    exists: impl Fn(&Path) -> bool,
+) -> Result<ImportedLibrary, String> {
+    let lists = lists(serato, groups)?;
+    let tracks = serato
+        .iter()
+        .flat_map(|s| tracks(s))
+        .filter(|(_, file)| exists(file))
+        .map(|(a, file)| library::track(&a, file))
+        .collect();
+    Ok(ImportedLibrary { tracks, lists })
 }
 
 #[cfg(test)]
@@ -366,8 +386,12 @@ mod tests {
         std::fs::write(dir.join("neworder.pref"), order).unwrap();
 
         let dirs = [dir.clone()];
+        let root = drive_root(&dir);
+        let expected_a = root.join("Users").join("dj").join("Music").join("a.mp3");
+        let expected_b = root.join("Users").join("dj").join("Music").join("b.mp3");
+        let prefix = root.join("Users").join("dj");
         let preview = preview(&dirs).unwrap();
-        let lib = read(&dirs, &[library::CRATES], |p| p.starts_with("/Users/dj")).unwrap();
+        let lib = read(&dirs, &[library::CRATES], |p| p.starts_with(&prefix)).unwrap();
         std::fs::remove_dir_all(&dir).unwrap();
 
         assert_eq!(
@@ -382,6 +406,16 @@ mod tests {
         assert_eq!(t.info.play_count, 3);
         assert_eq!(t.info.added, 1_700_000_000);
         assert_eq!(lib.tracks[1].info.color, None);
+        #[cfg(windows)]
+        for track in &lib.tracks {
+            if let opendj_engine::Source::File(p) = &track.source {
+                assert!(
+                    !p.to_string_lossy().contains('/'),
+                    "mixed slashes in {}",
+                    p.display()
+                );
+            }
+        }
 
         let lists: Vec<(Vec<String>, &str, Vec<PathBuf>)> = lib
             .lists
@@ -397,18 +431,11 @@ mod tests {
         assert_eq!(
             lists,
             [
-                (
-                    vec![],
-                    "House",
-                    vec![PathBuf::from("/Users/dj/Music/a.mp3")]
-                ),
+                (vec![], "House", vec![expected_a.clone()]),
                 (
                     vec!["House".to_string()],
                     "Deep",
-                    vec![
-                        PathBuf::from("/Users/dj/Music/b.mp3"),
-                        PathBuf::from("/Users/dj/Music/a.mp3")
-                    ]
+                    vec![expected_b, expected_a]
                 ),
                 (vec![], "Alpha", vec![]),
             ]
@@ -428,6 +455,49 @@ mod tests {
             drive_root(Path::new("/Users/dj/Music/_Serato_")),
             PathBuf::from("/")
         );
+        assert_eq!(drive_root(Path::new(r"E:\_Serato_")), PathBuf::from(r"E:\"));
+        assert_eq!(
+            drive_root(Path::new(r"C:\Users\dj\Music\_Serato_")),
+            PathBuf::from(r"C:\")
+        );
+        assert_eq!(drive_root(Path::new("a:foo/_Serato_")), PathBuf::from("/"));
+    }
+
+    #[test]
+    fn folders_discovers_external_drives() {
+        let dir = folder("drives");
+        let main = dir.join("main").join("_Serato_");
+        let drv_empty = dir.join("drive_d");
+        let drv_music = dir.join("drive_e");
+        std::fs::create_dir_all(&main).unwrap();
+        std::fs::create_dir_all(&drv_empty).unwrap();
+        let ext_serato = drv_music.join("_Serato_");
+        std::fs::create_dir_all(&ext_serato).unwrap();
+        std::fs::write(ext_serato.join("database V2"), b"").unwrap();
+
+        let found = folders_in(
+            &main,
+            &[drv_empty.clone(), drv_music.clone(), drv_music.clone()],
+        );
+        assert_eq!(found, [main.clone(), ext_serato.clone()]);
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn lists_populates_crate_entry_counts_without_audio_files() {
+        let dir = folder("lists-entries");
+        std::fs::write(dir.join("database V2"), b"").unwrap();
+        let mut crate_bytes = entry("vrsn", &text("1.0/Serato ScratchLive Crate"));
+        crate_bytes.extend(entry("otrk", &entry("ptrk", &text("Dj/a.mp3"))));
+        crate_bytes.extend(entry("otrk", &entry("ptrk", &text("Dj/b.flac"))));
+        std::fs::write(dir.join("Subcrates/Club.crate"), crate_bytes).unwrap();
+
+        let found = lists(std::slice::from_ref(&dir), &[library::CRATES]).unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].name, "Club");
+        assert_eq!(found[0].entries.len(), 2);
     }
 
     #[test]
