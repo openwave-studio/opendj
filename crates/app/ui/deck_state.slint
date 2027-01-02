@@ -338,6 +338,17 @@ export global EffectList {
     // The slider's control names, in the same order (set from the engine's
     // parameter names): "Decay", "Resonance"...
     in property <[string]> slider-labels;
+    // The effect panel: each built-in effect's parameter names and their
+    // starting values (0..1), in `loaded_effect` order, and the parameter
+    // (from 0) its length in beats sets (-1 for none).
+    in property <[[string]]> param-names;
+    in property <[[float]]> param-defaults;
+    in property <[int]> time-params;
+    // On deck: the parameter the FX bar shows as each effect's main
+    // control where the DJ chose one in the panel; -1 for its usual one.
+    in property <[int]> main-params;
+    // Chooses it (`effect` is its `loaded_effect`; -1 for the usual one).
+    callback set-main(effect: int, param: int);
 }
 
 // The Groove Box's nine track colors, a rainbow from the kick down.

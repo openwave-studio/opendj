@@ -174,6 +174,14 @@ pub fn parameter_names(loaded_effect: f64) -> &'static [&'static str] {
     Kind::from_loaded(loaded_effect).map_or(&[], |k| MANIFESTS[k as usize].names)
 }
 
+/// The parameter (from 0) the loaded effect's length in beats sets, for an
+/// effect that has one: a screen shows it as the beat switch, not a knob.
+pub fn time_parameter_index(loaded_effect: f64) -> Option<usize> {
+    Kind::from_loaded(loaded_effect)
+        .and_then(time_parameter)
+        .map(|t| t.0)
+}
+
 /// An effect's parameters as they start (0..1), in [`parameter_names`]
 /// order.
 pub fn parameter_defaults(loaded_effect: f64) -> &'static [f64] {
@@ -908,6 +916,33 @@ struct SlotControls {
     /// `num_button_parameters`, how many the loaded effect has.
     buttons: [ControlHandle; MAX_BUTTON_PARAMETERS],
     num_buttons: ControlHandle,
+    /// `linked_parameters`: the parameters D/W (`meta`) sets for the loaded
+    /// effect, as a bit mask (bit 0 is `parameter1`). A screen shows those
+    /// as D/W, and a preset leaves them alone.
+    linked: ControlHandle,
+    /// `load_count`: goes up by one each time a newly loaded effect's
+    /// settings, switches and length have been set to where they start, so
+    /// whoever loads a built-in effect and then sets its parameters knows
+    /// when they will stick. It does not move when `loaded_effect` is
+    /// written with the effect the slot already holds, and a controller's
+    /// step can land on another effect than the one asked for: check
+    /// `loaded_effect` before writing. A plugin's knobs are set again by
+    /// the plugin host once it has loaded, so the count says nothing about
+    /// those.
+    load_count: ControlHandle,
+}
+
+/// The parameters `meta` sets for `kind`, as a bit mask.
+fn linked_mask(kind: Kind, beat_fx: bool) -> u8 {
+    let linked = if beat_fx {
+        link_beat_fx(kind, 0.5)
+    } else {
+        link(kind, 0.5)
+    };
+    linked
+        .iter()
+        .enumerate()
+        .fold(0, |m, (k, v)| m | (u8::from(v.is_some()) << k))
 }
 
 impl SlotControls {
@@ -921,6 +956,12 @@ impl SlotControls {
         let mut s = Self {
             buttons,
             num_buttons,
+            linked: reg.indicator(
+                g,
+                "linked_parameters",
+                f64::from((1u8 << MAX_PARAMETERS) - 1),
+            ),
+            load_count: reg.indicator(g, "load_count", f64::MAX),
             beat_fx: unit == BEAT_FX_UNIT,
             enabled: reg.toggle(g, "enabled"),
             // The Beat FX and the mic's effects start half way, so turning
@@ -1008,6 +1049,8 @@ impl SlotControls {
 
         let kind = Kind::from_loaded(self.loaded_effect.get());
         let plugin = plugin_index(self.loaded_effect.get()).map(|p| p as u16);
+        // Counted last, once every setting below is where it starts.
+        let mut loaded_now = false;
         if plugin != self.plugin {
             // The plugin host sets the knobs to the plugin's own values
             // once it has loaded it; until then they sit in the middle.
@@ -1020,6 +1063,8 @@ impl SlotControls {
                 self.num_parameters.set(0.0);
                 self.beats.set(0.0);
                 self.beats_seen = 0.0;
+                self.linked.set(0.0);
+                loaded_now = true;
             }
         }
         if kind != self.kind || (kind.is_none() && plugin.is_none() && self.loaded.get_bool()) {
@@ -1056,6 +1101,9 @@ impl SlotControls {
                 self.beats_seen = f64::NAN;
             }
             self.meta_seen = f64::NAN;
+            self.linked
+                .set(kind.map_or(0.0, |k| f64::from(linked_mask(k, self.beat_fx))));
+            loaded_now = true;
         }
         let meta = self.meta.get();
         if meta != self.meta_seen {
@@ -1119,6 +1167,9 @@ impl SlotControls {
                 self.beats.set(-now);
                 self.beats_seen = -now;
             }
+        }
+        if loaded_now {
+            self.load_count.set(self.load_count.get() + 1.0);
         }
         kind
     }
@@ -5251,6 +5302,48 @@ mod tests {
         slot.update();
         press(&mut slot, "beats_halve");
         assert_eq!(c("beats").get(), 0.0);
+    }
+
+    #[test]
+    fn a_slot_says_what_the_knob_drives_and_when_a_loaded_effect_is_ready() {
+        let reg = ControlRegistry::new();
+        let mut slot = SlotControls::create(&reg, 0, 0);
+        let c = |k: &str| reg.get("[EffectRack1_EffectUnit1_Effect1]", k).unwrap();
+        // Echo: D/W is its Send, the fourth parameter.
+        c("loaded_effect").set(1.0);
+        slot.update();
+        assert_eq!(c("linked_parameters").get(), 8.0);
+        let loads = c("load_count").get();
+        // Settings written once the count has moved stay, whatever the knob
+        // does not drive.
+        c("parameter2").set(0.9);
+        c("meta").set(0.3);
+        slot.update();
+        assert_eq!(c("parameter2").get(), 0.9);
+        assert_eq!(c("parameter4").get(), 0.3);
+        assert_eq!(c("load_count").get(), loads);
+        // Another effect: the count moves once its defaults are in.
+        c("loaded_effect").set(4.0);
+        slot.update();
+        assert_eq!(c("load_count").get(), loads + 1.0);
+        assert_eq!(c("linked_parameters").get(), 2.0);
+        // The count moves with the length already in place.
+        assert!(c("beats").get() != 0.0);
+        // Emptied: nothing is linked. Every change counts once, plugins too.
+        let mut loads = loads + 1.0;
+        for effect in [0, PLUGIN_BASE, PLUGIN_BASE + 1, 1, PLUGIN_BASE, 0, 2, 0] {
+            c("loaded_effect").set(effect as f64);
+            slot.update();
+            loads += 1.0;
+            assert_eq!(c("load_count").get(), loads, "after loading {effect}");
+        }
+        assert_eq!(c("linked_parameters").get(), 0.0);
+        // The Beat FX's knob also drives an echo's Feedback.
+        let mut beat = SlotControls::create(&reg, BEAT_FX_UNIT, 0);
+        let b = |k: &str| reg.get("[EffectRack1_EffectUnit5_Effect1]", k).unwrap();
+        b("loaded_effect").set(1.0);
+        beat.update();
+        assert_eq!(b("linked_parameters").get(), 10.0);
     }
 
     #[test]

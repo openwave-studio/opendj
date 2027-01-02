@@ -17,7 +17,10 @@ use std::sync::mpsc::{self, Receiver};
 use std::time::{Duration, UNIX_EPOCH};
 
 use opendj_engine::plugins::{scan, scan_audio_units, Descriptor, Plugin, PluginEntry, ScanError};
-use opendj_engine::{parameter_names, step_effect, AudioEngine, AVAILABLE_EFFECTS};
+use opendj_engine::{
+    parameter_defaults, parameter_names, step_effect, time_parameter_index, AudioEngine,
+    AVAILABLE_EFFECTS,
+};
 use serde_json::{json, Value};
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
@@ -236,11 +239,90 @@ fn refresh_picker(app: &AppWindow) {
     list.set_favorite_rows(ModelRc::new(VecModel::from(favs)));
 }
 
+/// `fx_main_control`: the parameter the FX bar shows as an effect's main
+/// control, by effect name, where the DJ chose one in the effect panel.
+const MAIN_CONTROL: &str = "fx_main_control";
+
+/// The chosen main control (a parameter, from 0) of each built-in effect in
+/// `loaded_effect` order; -1 where the effect keeps its usual one. A choice
+/// the effect has no parameter for is ignored.
+fn main_controls(saved: &Value) -> Vec<i32> {
+    AVAILABLE_EFFECTS
+        .iter()
+        .enumerate()
+        .map(|(i, name)| {
+            saved
+                .get(*name)
+                .and_then(Value::as_u64)
+                .filter(|&p| (p as usize) < parameter_names((i + 1) as f64).len())
+                .map_or(-1, |p| p as i32)
+        })
+        .collect()
+}
+
+/// The effect panel's lists: each built-in effect's parameter names, their
+/// starting values and the parameter its length sets; and On deck, the
+/// main control the DJ chose per effect.
+fn init_panel(app: &AppWindow) {
+    let list = app.global::<EffectList>();
+    let loaded = |i: usize| (i + 1) as f64;
+    let names: Vec<ModelRc<SharedString>> = (0..AVAILABLE_EFFECTS.len())
+        .map(|i| {
+            let row: Vec<SharedString> = parameter_names(loaded(i))
+                .iter()
+                .map(|&n| n.into())
+                .collect();
+            ModelRc::new(VecModel::from(row))
+        })
+        .collect();
+    list.set_param_names(ModelRc::new(VecModel::from(names)));
+    let defaults: Vec<ModelRc<f32>> = (0..AVAILABLE_EFFECTS.len())
+        .map(|i| {
+            let row: Vec<f32> = parameter_defaults(loaded(i))
+                .iter()
+                .map(|&v| v as f32)
+                .collect();
+            ModelRc::new(VecModel::from(row))
+        })
+        .collect();
+    list.set_param_defaults(ModelRc::new(VecModel::from(defaults)));
+    let times: Vec<i32> = (0..AVAILABLE_EFFECTS.len())
+        .map(|i| time_parameter_index(loaded(i)).map_or(-1, |p| p as i32))
+        .collect();
+    list.set_time_params(ModelRc::new(VecModel::from(times)));
+    let saved = settings::read(|v| v[MAIN_CONTROL].clone());
+    list.set_main_params(ModelRc::new(VecModel::from(main_controls(&saved))));
+    let weak = app.as_weak();
+    list.on_set_main(move |effect, param| {
+        let Some(name) = usize::try_from(effect - 1)
+            .ok()
+            .and_then(|i| AVAILABLE_EFFECTS.get(i))
+        else {
+            return;
+        };
+        let mut saved = settings::read(|v| v[MAIN_CONTROL].clone());
+        if !saved.is_object() {
+            saved = json!({});
+        }
+        if param < 0 {
+            saved.as_object_mut().unwrap().remove(*name);
+        } else {
+            saved[*name] = json!(param);
+        }
+        settings::set(MAIN_CONTROL, saved.clone());
+        if let Some(app) = weak.upgrade() {
+            app.global::<EffectList>()
+                .set_main_params(ModelRc::new(VecModel::from(main_controls(&saved))));
+        }
+    });
+}
+
 /// Sets up the effect picker: its effects (built in until plugins are
 /// published), search, stars, Reset favorites and format choice.
 pub fn init_picker(app: &AppWindow) {
     PICKER.with_borrow_mut(|p| p.items = picker_items(&[]));
     let list = app.global::<EffectList>();
+    init_panel(app);
     let weak = app.as_weak();
     list.on_search(move |text| {
         PICKER.with_borrow_mut(|p| p.query = text.to_string());

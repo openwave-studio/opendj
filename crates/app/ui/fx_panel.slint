@@ -1,0 +1,286 @@
+// The effect panel: everything an effect has beyond the one control and
+// D/W its slot shows. A knob per setting with its name and value, the
+// echoes' switches by name, which setting the slot shows (On deck), Reset
+// and Remove effect. Opened by the sliders icon in the slot, a right-click
+// or a long press on the effect's name. Also the two controls it shares
+// with the FX bar: the beat switch and the D/W knob.
+import { Theme } from "theme.slint";
+import { Controls, PickupDot, TipWatch } from "controls.slint";
+import { EffectList } from "deck_state.slint";
+import { MapMark } from "mapmark.slint";
+import { ArcKnob, PlainButton, StepperPill, SwitchPill } from "pills.slint";
+
+// ‹ 1/8 › in a stepper pill: an effect's length, halved and doubled from
+// 1/16 to 4 beats. On the sweeps (`signed`) a click on the length turns
+// the sweep around, shown as a minus: −4 sweeps down first.
+export component BeatChooser inherits StepperPill {
+    in property <int> index;
+    in property <bool> signed;
+    // Off inside a popup, which covers the tooltip layer.
+    in property <bool> tips: true;
+    property <float> raw: Controls.value(index, Controls.tick);
+    property <float> beats: abs(raw);
+    prev-enabled: beats > 1 / 16;
+    next-enabled: beats > 0 && beats < 4;
+    prev => { Controls.set-value(index, raw / 2); }
+    next => { Controls.set-value(index, raw * 2); }
+    Rectangle {
+        min-width: 22px;
+        horizontal-stretch: 1;
+        Text {
+            text: root.beats <= 0 ? "–" : (root.raw < 0 ? "−" : "") + (root.beats < 1 ? "1/" + round(1 / root.beats) : round(root.beats));
+            color: Theme.text;
+            font-size: 12.5px;
+            font-weight: 500;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+        beat-hover := TouchArea {
+            mouse-cursor: root.signed ? pointer : default;
+            clicked => {
+                if root.signed && root.raw != 0 {
+                    Controls.set-value(root.index, -root.raw);
+                }
+            }
+        }
+        if root.tips: TipWatch { hovered: beat-hover.has-hover; pressed: beat-hover.pressed; title: root.signed ? @tr("Beat length · click: direction") : @tr("Beat length"); }
+    }
+}
+
+// D/W as an arc: a thick ring, filled in the tint as far as it is turned.
+export component DwKnob inherits Rectangle {
+    in property <int> index;
+    in property <color> tint;
+    in property <length> size: 24px;
+    // Its name, for the tooltip.
+    in property <string> name: "Dry/wet";
+    // Off inside a popup, which covers the tooltip layer.
+    in property <bool> tips: true;
+    property <float> param: Controls.parameter(index, Controls.tick);
+    property <float> drag-start;
+    property <float> hardware: Controls.hardware(index, Controls.tick);
+    width: size;
+    height: size;
+    ArcKnob { value: root.param; tint: root.tint; size: root.size; hover: ta.has-hover; }
+    if hardware >= 0: PickupDot { at: hardware; tint: tint; }
+    ta := TouchArea {
+        mouse-cursor: ns-resize;
+        pointer-event(e) => {
+            if e.kind == PointerEventKind.down {
+                drag-start = param;
+            }
+        }
+        moved => {
+            Controls.set-parameter(index, clamp(drag-start + (self.pressed-y - self.mouse-y) / 160px, 0, 1));
+        }
+        double-clicked => { Controls.reset(index); }
+        scroll-event(e) => {
+            Controls.set-parameter(index, clamp(param + (e.delta-y > 0 ? 0.02 : -0.02), 0, 1));
+            accept
+        }
+    }
+    if root.tips: TipWatch { hovered: ta.has-hover; pressed: ta.pressed; title: root.name; }
+}
+
+// One setting in the panel: its control over its name and its value.
+component PanelSetting inherits VerticalLayout {
+    in property <string> name;
+    in property <string> value;
+    in property <bool> lit;
+    width: 70px;
+    spacing: 3px;
+    alignment: start;
+    Rectangle {
+        height: 36px;
+        @children
+    }
+    Text {
+        text: root.name;
+        color: root.lit ? Theme.lilac-text : Theme.text-dim;
+        font-size: 10.5px;
+        horizontal-alignment: center;
+        overflow: elide;
+    }
+    Text {
+        text: root.value;
+        color: Theme.text;
+        font-family: Theme.number-font;
+        font-size: 10.5px;
+        font-weight: 500;
+        horizontal-alignment: center;
+    }
+}
+
+// A switch of the effect (`button_parameterN`) by its full name.
+component PanelSwitch inherits SwitchPill {
+    in property <string> fx;
+    in property <int> number;
+    property <int> index: Controls.resolve(fx, "button_parameter" + number);
+    on: Controls.value(index, Controls.tick) > 0;
+    font-size: 11px;
+    height: 22px;
+    map-key: fx + ",button_parameter" + number;
+    clicked => { Controls.toggle(root.index); }
+}
+
+export component FxPanel inherits Rectangle {
+    // The slot: "[EffectRack1_EffectUnit1_Effect2]", and its name, "Deck 1 · FX 2".
+    in property <string> fx;
+    in property <string> title;
+    in property <color> tint: Theme.accent;
+    // Remove effect was pressed: the panel has nothing left to show.
+    callback close();
+    property <int> loaded-index: Controls.resolve(fx, "loaded_effect");
+    property <int> loaded: Controls.value(loaded-index, Controls.tick);
+    property <bool> has-effect: loaded > 0 && loaded <= EffectList.names.length;
+    // A built-in effect: its settings are known by name. A plugin keeps
+    // them in its own window (EDIT).
+    property <bool> builtin: has-effect && loaded <= EffectList.param-names.length;
+    property <[string]> names: builtin ? EffectList.param-names[loaded - 1] : [];
+    property <[float]> defaults: builtin && loaded <= EffectList.param-defaults.length ? EffectList.param-defaults[loaded - 1] : [];
+    // The settings D/W drives, as a bit mask (bit 0 is the first).
+    property <int> linked: Controls.value(Controls.resolve(fx, "linked_parameters"), Controls.tick);
+    // The setting the length in beats sets, shown as the beat switch.
+    property <int> time: builtin && loaded <= EffectList.time-params.length ? EffectList.time-params[loaded - 1] : -1;
+    property <int> beats-index: Controls.resolve(fx, "beats");
+    property <bool> has-length: time >= 0 && Controls.value(beats-index, Controls.tick) != 0;
+    property <bool> signed: has-effect && (EffectList.names[loaded - 1] == "Flanger" || EffectList.names[loaded - 1] == "Phaser" || EffectList.names[loaded - 1] == "Shepard");
+    property <int> switches: Controls.value(Controls.resolve(fx, "num_button_parameters"), Controls.tick);
+    property <int> meta-index: Controls.resolve(fx, "meta");
+    // On deck: the slot's main control. Its usual one is the length, or
+    // the slider the FX bar gives the effect.
+    property <int> usual: has-length ? time : builtin && loaded <= EffectList.slider-params.length ? EffectList.slider-params[loaded - 1] : -1;
+    property <int> saved-main: builtin && loaded <= EffectList.main-params.length ? EffectList.main-params[loaded - 1] : -1;
+    // The choice is kept per effect, and the Beat FX's D/W drives settings
+    // a deck's does not: one D/W drives here is not a choice in this slot.
+    property <int> main: saved-main >= 0 && !is-linked(saved-main) ? saved-main : -1;
+    pure function is-linked(k: int) -> bool {
+        Math.mod(Math.floor(linked / Math.pow(2, k)), 2) >= 1
+    }
+    // The first setting D/W drives stands for it; any other it drives is
+    // left out, as it is the same knob.
+    property <int> first-linked: is-linked(0) ? 0 : is-linked(1) ? 1 : is-linked(2) ? 2 : is-linked(3) ? 3 : -1;
+    // A setting the slot could show in place of its usual control.
+    pure function choice(k: int) -> bool {
+        k >= 0 && k < names.length && !is-linked(k) && k != usual && k != time
+    }
+    pure function next-choice(from: int) -> int {
+        choice(from + 1) ? from + 1 : choice(from + 2) ? from + 2 : choice(from + 3) ? from + 3 : choice(from + 4) ? from + 4 : -1
+    }
+    function reset-setting(k: int) {
+        if k < names.length && k < defaults.length && !is-linked(k) && !(has-length && k == time) {
+            Controls.set-parameter(Controls.resolve(fx, "parameter" + (k + 1)), defaults[k]);
+        }
+    }
+    width: 330px;
+    background: Theme.pill-list;
+    border-radius: Theme.corner(10px);
+    border-width: 1px;
+    border-color: Theme.border;
+    drop-shadow-blur: 14px;
+    drop-shadow-color: Theme.s-000000a0;
+    // Takes the clicks that miss a control, so they don't reach the bar.
+    TouchArea { }
+    VerticalLayout {
+        padding: 12px;
+        padding-top: 10px;
+        spacing: 10px;
+        HorizontalLayout {
+            spacing: 8px;
+            Text {
+                text: has-effect ? EffectList.names[loaded - 1] : @tr("No effect");
+                color: Theme.text;
+                font-size: 13px;
+                font-weight: 700;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            Text {
+                horizontal-stretch: 1;
+                text: root.title;
+                color: Theme.text-dim;
+                font-size: 11px;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+        }
+        if names.length > 0: HorizontalLayout {
+            alignment: space-around;
+            for name[k] in names: HorizontalLayout {
+                if has-length && k == time: PanelSetting {
+                    name: name;
+                    lit: main < 0;
+                    BeatChooser { width: 66px; index: beats-index; signed: root.signed; tips: false; }
+                }
+                if !(has-length && k == time) && k == first-linked: PanelSetting {
+                    name: "D/W";
+                    value: Math.round(Controls.parameter(meta-index, Controls.tick) * 100) + "%";
+                    DwKnob { index: meta-index; tint: root.tint; size: 34px; tips: false; }
+                    MapMark { key: root.fx + ",meta"; }
+                }
+                if !(has-length && k == time) && !is-linked(k): PanelSetting {
+                    property <int> index: Controls.resolve(fx, "parameter" + (k + 1));
+                    name: name;
+                    lit: main == k || (main < 0 && usual == k);
+                    value: Math.round(Controls.parameter(self.index, Controls.tick) * 100) + "%";
+                    DwKnob { index: parent.index; tint: root.tint; size: 34px; tips: false; }
+                    MapMark { key: root.fx + ",parameter" + (k + 1); }
+                }
+            }
+        }
+        if switches >= 3: HorizontalLayout {
+            alignment: start;
+            spacing: 6px;
+            PanelSwitch { fx: root.fx; number: 1; text: @tr("Low Cut"); }
+            PanelSwitch { fx: root.fx; number: 2; text: @tr("Hi Cut"); }
+            PanelSwitch { fx: root.fx; number: 3; text: @tr("Freeze"); }
+        }
+        // Which setting the slot shows beside D/W, for this effect.
+        if next-choice(-1) >= 0: HorizontalLayout {
+            alignment: start;
+            spacing: 8px;
+                Text {
+                    text: @tr("On deck");
+                    color: Theme.text-dim;
+                    font-size: 11px;
+                    vertical-alignment: center;
+                }
+                on-deck := SwitchPill {
+                    on: false;
+                    font-size: 11px;
+                    height: 22px;
+                    text: main >= 0 && main < names.length ? names[main] : usual >= 0 && usual < names.length ? names[usual] : @tr("None");
+                    clicked => { EffectList.set-main(loaded, next-choice(main)); }
+                }
+        }
+        Rectangle { height: 1px; background: Theme.border; }
+        HorizontalLayout {
+            spacing: 8px;
+            Rectangle { horizontal-stretch: 1; }
+            if names.length > 0: PlainButton {
+                text: @tr("Reset");
+                font-size: 11px;
+                height: 22px;
+                clicked => {
+                    reset-setting(0);
+                    reset-setting(1);
+                    reset-setting(2);
+                    reset-setting(3);
+                    Controls.set-value(Controls.resolve(fx, "button_parameter1"), 0);
+                    Controls.set-value(Controls.resolve(fx, "button_parameter2"), 0);
+                    Controls.set-value(Controls.resolve(fx, "button_parameter3"), 0);
+                }
+            }
+            PlainButton {
+                text: @tr("Remove effect");
+                font-size: 11px;
+                height: 22px;
+                clicked => {
+                    Controls.set-value(Controls.resolve(fx, "enabled"), 0);
+                    Controls.set-value(loaded-index, 0);
+                    root.close();
+                }
+            }
+        }
+    }
+}

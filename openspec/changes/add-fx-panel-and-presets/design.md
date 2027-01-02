@@ -9,7 +9,7 @@ on hover).
 - Row 2 stays: band bars, the main control (beat length or a slider),
   then D/W. `FxSwitches` goes. A 16 px sliders icon (new `Icons.sliders`)
   sits centred in the free space between the main control and D/W.
-- The icon is shown while the cell is hovered, the panel is open, or any
+- The icon is shown while the cell is hovered or any
   switch of the effect is on (then lit in the unit's tint). It has a
   `TipWatch` tip "Effect settings". Hover is the cell's, not the icon's,
   so the icon does not flicker while the pointer crosses the cell.
@@ -29,7 +29,7 @@ on hover).
 - Knobs: one `ArcKnob` per `parameterK` with the name from
   `parameter_names` and a value text. A setting D/W drives (`link`, and
   `link_beat_fx` on the Beat FX, in effects.rs) is not a knob of its own:
-  the panel shows it as "D/W" with the setting's name under it, the same
+  the panel shows it as "D/W", the same
   control as on the cell. The engine says which settings are linked for
   the slot (`linked_parameters`, a bit mask indicator per slot, Beat FX
   aware), so the panel never guesses.

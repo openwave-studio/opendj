@@ -112,18 +112,33 @@ deck.
 | Pitch Echo | An echo whose repeats each come back shifted by Pitch, up to an octave up or down |
 | Robot | A metallic, talking-machine voice: ring modulation at Pitch, with a ringing comb set by Mod |
 
-The echoes (Echo, Tape Echo, Filter Echo, Multi Tap, Reverse Echo and Pitch
-Echo) have three small switches between their beat length and D/W in the FX bar:
+## Effect settings
 
-- **LC** (Low Cut) takes the bass out of the repeats, so they don't muddy the
+The FX bar shows one control of each effect beside its D/W knob. The rest are
+in the effect's panel: point at the slot and click the sliders icon that
+appears between the two, or right-click the effect's name (press and hold on a
+touch screen).
+
+The panel has a knob for every setting of the effect, each with its name and
+value, and:
+
+- **On deck** picks which setting the FX bar shows for this effect. openDJ
+  remembers it per effect.
+- **Reset** puts the effect's settings back to how it loads.
+- **Remove effect** empties the slot.
+
+The echoes (Echo, Tape Echo, Filter Echo, Multi Tap, Reverse Echo and Pitch
+Echo) have three switches in the panel:
+
+- **Low Cut** takes the bass out of the repeats, so they don't muddy the
   next track's kick.
-- **HC** (Hi Cut) takes the top off the repeats, for darker, softer echoes.
-- **FZ** (Freeze) stops the echo taking in the track and keeps what it holds
+- **Hi Cut** takes the top off the repeats, for darker, softer echoes.
+- **Freeze** stops the echo taking in the track and keeps what it holds
   repeating, without fading, until you turn it off.
 
-Both cuts touch only the repeats: the track itself plays on untouched.
-Controllers reach them as `button_parameter1` to `button_parameter3` of the
-effect slot.
+Both cuts touch only the repeats: the track itself plays on untouched. While
+one of the three is on, the sliders icon stays lit on the slot. Controllers
+reach them as `button_parameter1` to `button_parameter3` of the effect slot.
 
 ## Trails
 
