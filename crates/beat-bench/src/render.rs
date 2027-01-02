@@ -424,10 +424,10 @@ pub fn names() -> impl Iterator<Item = (&'static str, &'static str)> {
 /// Renders the tracks whose name contains `only` (all of them for "").
 pub fn render_all(only: &str) -> Vec<Rendered> {
     let kits: Vec<Vec<Vec<f32>>> = kits::build(RATE as f64)
-        .into_iter()
+        .iter()
         .map(|k| {
             k.sounds
-                .into_iter()
+                .iter()
                 .map(|s| {
                     let audio = s.sample.to_audio();
                     audio.decoded_chunks().flatten().map(|f| f[0]).collect()

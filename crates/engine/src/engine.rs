@@ -1047,7 +1047,7 @@ impl Engine {
         });
         let fx = EffectRack::new(registry, sample_rate);
         let (samplers, sampler_input) = Samplers::new(registry, sample_rate);
-        let kits: Arc<[crate::kits::Kit]> = crate::kits::build(sample_rate).into();
+        let kits: Arc<[crate::kits::Kit]> = crate::kits::build(sample_rate);
         let mut groove_hit_rx = Vec::with_capacity(NUM_DECKS);
         let grooves = (0..NUM_DECKS)
             .map(|d| {
