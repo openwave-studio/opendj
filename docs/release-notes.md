@@ -99,6 +99,7 @@ openDJ 0.9.9 is another test release on the way to 1.0. The app speaks Spanish a
 - **Lighter drawing**: deck waveforms are sent to the graphics card in one batch, and the window redraws only the controls that changed instead of everything on each meter move.
 - **Less work in the background**: openDJ checks the inbox folder, controller mapping files and the network address far less often, which frees about a third of a processor core while it runs.
 - **Library Health**: its numbers are counted only while it is on screen, in one pass, and file dates are read in the background, so a big library no longer slows the window.
+- **Steadier frame pace**: when the window is paced to 60 frames a second it no longer draws at every refresh of a faster display, and blinking marks don't force extra redraws.
 
 **Windows**
 
