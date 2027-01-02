@@ -10,7 +10,7 @@ use std::sync::{Arc, Mutex, RwLock};
 
 use crate::arrangement::{Lane, Placed, Timeline};
 use crate::clip::{
-    Clip, DeviceInfo, Io, Launch, Note, Scene, Sound, Track, MAX_SCENES, MAX_TRACKS,
+    AudioClip, Clip, DeviceInfo, Io, Launch, Note, Scene, Sound, Track, MAX_SCENES, MAX_TRACKS,
 };
 use crate::devices::Settings;
 use crate::engine::{Command, Monitor, Program, Quantize, Routing};
@@ -837,6 +837,18 @@ impl Controls {
     /// A clip's name and length in beats.
     pub fn clip_info(&self, track: usize, scene: usize) -> Option<(String, f64)> {
         self.with_clip(track, scene, |c| (c.name.clone(), c.beats))
+    }
+
+    /// An audio clip's recording and warp map, and its loop length in
+    /// beats, for drawing its waveform: None for a note clip, an empty
+    /// slot or a file that didn't load.
+    pub fn clip_audio(&self, track: usize, scene: usize) -> Option<(AudioClip, f64)> {
+        self.with_clip(track, scene, |c| {
+            let a = c.audio.as_ref()?;
+            a.data.as_ref()?;
+            Some((a.clone(), c.beats))
+        })
+        .flatten()
     }
 
     // ----------------------------------------------------------- notes
