@@ -29,6 +29,14 @@ pub const KEY: &str = "splash_screen";
 /// never draws (hidden, or on a screen that's off) can't hold startup up.
 const PAINT_WAIT: Duration = Duration::from_millis(150);
 
+/// The longest [`Splash::open`] waits for the splash's first frame. On
+/// macOS a new window gets no frame until the system has put it on screen,
+/// which takes a few turns of the event loop, and Slint keeps the window
+/// see-through until that frame: with only [`PAINT_WAIT`] per step the
+/// splash stayed unseen for most of startup and showed for a moment at
+/// its end (#1988). Elsewhere the first frame comes at once.
+const FIRST_PAINT_WAIT: Duration = Duration::from_millis(1500);
+
 /// The shortest time the splash stays up, so a quick start still shows it
 /// long enough to read rather than as a flash.
 const MIN_SHOWN: Duration = Duration::from_millis(7000);
@@ -38,6 +46,15 @@ const MIN_SHOWN: Duration = Duration::from_millis(7000);
 /// been up less than [`MIN_SHOWN`] by then.
 fn close_delay(shown_for: Duration, delay: Duration) -> Duration {
     delay.max(MIN_SHOWN.saturating_sub(shown_for))
+}
+
+/// How long the splash has been on screen at `now`: since its first frame
+/// was drawn, not since it was opened. Its first frame can come well
+/// after [`Splash::open`] (see [`FIRST_PAINT_WAIT`]); counted from the
+/// open, the splash would close that much before [`MIN_SHOWN`]. Not drawn
+/// yet is no time at all.
+fn shown_for(first_frame: Option<Instant>, now: Instant) -> Duration {
+    first_frame.map_or(Duration::ZERO, |at| now.saturating_duration_since(at))
 }
 
 /// Whether the splash screen shows at start.
@@ -150,8 +167,10 @@ pub struct Splash {
     /// stray quit is left for the main window's event loop.
     waiting: Rc<Cell<bool>>,
     timeout: Timer,
-    /// When it opened, for [`MIN_SHOWN`].
+    /// When it opened, for the log.
     opened: Instant,
+    /// When its first frame was drawn, for [`MIN_SHOWN`]; `None` until then.
+    first_frame: Rc<Cell<Option<Instant>>>,
 }
 
 impl Splash {
@@ -173,11 +192,18 @@ impl Splash {
             .map_err(|e| eprintln!("splash screen: {e}"))
             .ok()?;
         let waiting = Rc::new(Cell::new(false));
+        let first_frame = Rc::new(Cell::new(None));
         {
             let waiting = waiting.clone();
+            let first_frame = first_frame.clone();
             let notifier = window.window().set_rendering_notifier(move |state, _| {
-                if matches!(state, slint::RenderingState::AfterRendering) && waiting.replace(false)
-                {
+                if !matches!(state, slint::RenderingState::AfterRendering) {
+                    return;
+                }
+                if first_frame.get().is_none() {
+                    first_frame.set(Some(Instant::now()));
+                }
+                if waiting.replace(false) {
                     let _ = slint::quit_event_loop();
                 }
             });
@@ -190,12 +216,40 @@ impl Splash {
             .map_err(|e| eprintln!("splash screen: {e}"))
             .ok()?;
         center(&window);
-        Some(Splash {
+        let splash = Splash {
             window,
             waiting,
             timeout: Timer::default(),
             opened: Instant::now(),
-        })
+            first_frame,
+        };
+        // On screen before startup goes on, so its steps can be read.
+        splash.wait_for_frame(FIRST_PAINT_WAIT);
+        if splash.first_frame.get().is_none() {
+            eprintln!(
+                "splash screen: no frame in {} ms",
+                FIRST_PAINT_WAIT.as_millis()
+            );
+        }
+        Some(splash)
+    }
+
+    /// Runs the event loop until the splash has drawn a frame, `longest`
+    /// at most.
+    fn wait_for_frame(&self, longest: Duration) {
+        self.window.window().request_redraw();
+        self.waiting.set(true);
+        let waiting = self.waiting.clone();
+        self.timeout.start(TimerMode::SingleShot, longest, move || {
+            if waiting.replace(false) {
+                let _ = slint::quit_event_loop();
+            }
+        });
+        if let Err(e) = slint::run_event_loop() {
+            eprintln!("splash screen: {e}");
+        }
+        self.waiting.set(false);
+        self.timeout.stop();
     }
 
     /// Shows the step openDJ is starting on, with `detail` (what it found,
@@ -205,25 +259,12 @@ impl Splash {
         self.window.set_status(status.into());
         self.window.set_detail(detail.into());
         self.window.set_progress(progress);
-        self.window.window().request_redraw();
-        self.waiting.set(true);
-        let waiting = self.waiting.clone();
-        self.timeout
-            .start(TimerMode::SingleShot, PAINT_WAIT, move || {
-                if waiting.replace(false) {
-                    let _ = slint::quit_event_loop();
-                }
-            });
-        if let Err(e) = slint::run_event_loop() {
-            eprintln!("splash screen: {e}");
-        }
-        self.waiting.set(false);
-        self.timeout.stop();
+        self.wait_for_frame(PAINT_WAIT);
     }
 
     /// Closes the splash `delay` after the main window's event loop starts,
-    /// so the main window has drawn by then, and not before it has been up
-    /// for [`MIN_SHOWN`]; a click on it closes it sooner. Keep the timer
+    /// so the main window has drawn by then, and not before it has been on
+    /// screen for [`MIN_SHOWN`]; a click on it closes it sooner. Keep the timer
     /// returned until it has fired.
     pub fn close_after(self, delay: Duration) -> Timer {
         self.window.set_progress(1.0);
@@ -233,16 +274,34 @@ impl Splash {
         // The main window is up from here, so a click closes the splash
         // rather than leaving it over the window for the rest of MIN_SHOWN.
         let weak = self.window.as_weak();
+        let opened = self.opened;
         self.window.on_dismiss(move || {
             if let Some(w) = weak.upgrade() {
+                eprintln!(
+                    "splash screen: closed by a click {} ms after it opened",
+                    opened.elapsed().as_millis()
+                );
                 let _ = w.hide();
             }
         });
-        let delay = close_delay(self.opened.elapsed(), delay);
+        let now = Instant::now();
+        let shown = shown_for(self.first_frame.get(), now);
+        let delay = close_delay(shown, delay);
+        // For a report that the splash went by too fast.
+        eprintln!(
+            "splash screen: startup took {} ms, on screen for {} ms of it, closing in {} ms",
+            now.saturating_duration_since(self.opened).as_millis(),
+            shown.as_millis(),
+            delay.as_millis()
+        );
         let timer = Timer::default();
         let mut splash = Some(self);
         timer.start(TimerMode::SingleShot, delay, move || {
             if let Some(s) = splash.take() {
+                eprintln!(
+                    "splash screen: closed {} ms after it opened",
+                    s.opened.elapsed().as_millis()
+                );
                 let _ = s.window.hide();
             }
         });
@@ -286,8 +345,8 @@ fn center(window: &SplashWindow) {
 
 #[cfg(test)]
 mod tests {
-    use super::{close_delay, nightly_build, tracks, version_and_badge, MIN_SHOWN};
-    use std::time::Duration;
+    use super::{close_delay, nightly_build, shown_for, tracks, version_and_badge, MIN_SHOWN};
+    use std::time::{Duration, Instant};
 
     #[test]
     fn a_quick_start_keeps_the_splash_up_for_the_minimum() {
@@ -300,6 +359,26 @@ mod tests {
         assert_eq!(
             close_delay(MIN_SHOWN - Duration::from_millis(100), draw),
             draw
+        );
+    }
+
+    #[test]
+    fn the_minimum_counts_from_the_first_frame_not_from_the_open() {
+        // Opened 5 s ago, first drawn 1 s ago: 1 s on screen, so 6 s to go.
+        let now = Instant::now();
+        let first_frame = now.checked_sub(Duration::from_secs(1));
+        assert!(first_frame.is_some());
+        let shown = shown_for(first_frame, now);
+        assert_eq!(shown, Duration::from_secs(1));
+        assert_eq!(
+            close_delay(shown, Duration::from_millis(400)),
+            MIN_SHOWN - Duration::from_secs(1)
+        );
+        // Not drawn yet: the whole minimum is still to come.
+        assert_eq!(shown_for(None, now), Duration::ZERO);
+        assert_eq!(
+            close_delay(shown_for(None, now), Duration::from_millis(400)),
+            MIN_SHOWN
         );
     }
 
