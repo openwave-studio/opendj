@@ -25,7 +25,12 @@ struct Pass {
 static PASS: OnceLock<Pass> = OnceLock::new();
 
 /// Starts the background thread; `wake` runs when levels arrive.
-pub fn start(wake: impl Fn() + Send + Sync + 'static) {
+/// `keep_going` is asked whether a run should carry on: the app can stop it
+/// when the feature is switched off.
+pub fn start(
+    wake: impl Fn() + Send + Sync + 'static,
+    keep_going: impl Fn() -> bool + Send + Sync + 'static,
+) {
     let (send, receive) = channel::<PathBuf>();
     if PASS
         .set(Pass {
@@ -43,14 +48,14 @@ pub fn start(wake: impl Fn() + Send + Sync + 'static) {
         .spawn(move || {
             let pass = PASS.get().expect("set above");
             for path in receive {
-                let found = vocals::analyse(&path, None, crate::wave_look::show_vocals)
+                let found = vocals::analyse(&path, None, &keep_going)
                     .map_err(|e| eprintln!("vocals {}: {e}", path.display()))
                     .ok()
                     .filter(|l| !l.is_empty())
                     .map(Arc::new);
                 pass.asked.lock().unwrap().remove(&path);
                 // Switched off part way: ask again when it is back on.
-                if found.is_none() && !crate::wave_look::show_vocals() {
+                if found.is_none() && !keep_going() {
                     continue;
                 }
                 pass.done.lock().unwrap().insert(path, found);

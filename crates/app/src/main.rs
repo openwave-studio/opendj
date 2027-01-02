@@ -170,7 +170,7 @@ mod ui_scale;
 mod update;
 mod usage;
 mod vinyl;
-mod vocal_pass;
+pub(crate) use opendj_app_core::vocal_pass;
 mod wall_clock;
 mod wave_lead_in;
 mod wave_look;
@@ -1112,9 +1112,12 @@ fn run(graphics: Rc<graphics::Choice>) -> Result<(), Box<dyn std::error::Error>>
         wave_lead_in::load();
         wave_look::install(&app);
         let app_weak = app.as_weak();
-        vocal_pass::start(move || {
-            let _ = app_weak.upgrade_in_event_loop(|app| app.window().request_redraw());
-        });
+        vocal_pass::start(
+            move || {
+                let _ = app_weak.upgrade_in_event_loop(|app| app.window().request_redraw());
+            },
+            crate::wave_look::show_vocals,
+        );
         let app_weak = app.as_weak();
         stem_levels::start(move || {
             let _ = app_weak.upgrade_in_event_loop(|app| app.window().request_redraw());
@@ -3355,42 +3358,6 @@ mod control_list_tests {
             "website/docs/supported-controls.txt is out of date; regenerate it with \
              `cargo run -q -p opendj -- --list-controls > website/docs/supported-controls.txt`"
         );
-    }
-}
-
-#[cfg(test)]
-mod phrase_tip_tests {
-    use super::{phrase_bars, Source, Track};
-    use std::sync::Arc;
-
-    fn track(bpm: f64, first_beat: f64) -> Track {
-        Track {
-            id: 0,
-            artist: String::new(),
-            title: String::new(),
-            album: String::new(),
-            genre: String::new(),
-            rating: 0,
-            bpm,
-            key: String::new(),
-            duration: 240.0,
-            first_beat,
-            grid: Default::default(),
-            source: Source::Synth { seed: 0 },
-            waveform: Arc::default(),
-            audio: None,
-            cover: None,
-            info: Default::default(),
-        }
-    }
-
-    #[test]
-    fn the_intro_counts_from_bar_one() {
-        // Bar 1 half a second in: the intro runs from 0:00 to bar 17.
-        let t = track(96.57, 0.5);
-        let bar = 240.0 / 96.57;
-        assert_eq!(phrase_bars(&t, 0.0, 0.5 + 16.0 * bar), 16.0);
-        assert_eq!(phrase_bars(&t, 0.5 + 16.0 * bar, 0.5 + 48.0 * bar), 32.0);
     }
 }
 

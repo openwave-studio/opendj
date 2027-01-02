@@ -1324,17 +1324,7 @@ pub(crate) fn phrase_tip(phrases: &Phrases, track: &Track, seconds: f64) -> Opti
     })
 }
 
-/// How many bars a phrase from `start` to `end` (seconds) spans, counted
-/// on the track's grid from bar 1: the first phrase starts at 0:00, so the
-/// beats before bar 1's line (a pickup) don't make it a bar longer.
-pub(crate) fn phrase_bars(track: &Track, start: f64, end: f64) -> f64 {
-    if track.bpm <= 0.0 {
-        return 0.0;
-    }
-    let bar_one = (track.beat_at(0.0) / 4.0 - 1e-6).ceil() * 4.0;
-    let from = track.beat_at(start).max(bar_one);
-    ((track.beat_at(end) - from) / 4.0).round().max(0.0)
-}
+pub(crate) use crate::automix_phrases::phrase_bars;
 
 /// Where a track's grid came from, as the grid menu says it.
 pub(crate) fn grid_source(from: &str) -> String {

@@ -33,9 +33,9 @@ high-quality stems made on the iPad's GPU (or asked for with + HQ beside
 the Stems pad page); NI STEM files play their own. The models are
 downloaded the first time a deck needs them (`src/models.rs`). The
 Stems page on the pads mutes stems, as the desktop's stem pads do.
-Automix is the desktop's own (`crates/app/src/automix.rs`, shared as
-it is), in the side panel. It keeps mixing while the app is in the
-background.
+Automix is the shared state machine (`crates/app-core/src/automix.rs`)
+with the tablet's adapter (`crates/tablet/src/automix.rs`), in the side
+panel. It keeps mixing while the app is in the background.
 Audio plugins: on iPadOS, the AUv3 effects and instruments installed from
 the App Store. Effects are listed in the FX slots after the built-in ones,
 with an EDIT key that opens the plugin's own screen as a sheet (swipe it

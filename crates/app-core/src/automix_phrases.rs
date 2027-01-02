@@ -116,6 +116,18 @@ pub fn in_point(t: &Track, phrases: &[Phrase], sound_start: f64) -> f64 {
     t.seconds_at(bar).clamp(0.0, sound_start)
 }
 
+/// How many bars a phrase from `start` to `end` (seconds) spans, counted
+/// on the track's grid from bar 1: the first phrase starts at 0:00, so the
+/// beats before bar 1's line (a pickup) don't make it a bar longer.
+pub fn phrase_bars(track: &Track, start: f64, end: f64) -> f64 {
+    if track.bpm <= 0.0 {
+        return 0.0;
+    }
+    let bar_one = (track.beat_at(0.0) / 4.0 - 1e-6).ceil() * 4.0;
+    let from = track.beat_at(start).max(bar_one);
+    ((track.beat_at(end) - from) / 4.0).round().max(0.0)
+}
+
 /// The phrase mix from `out` (whose sound ends at `sound_end`) into `inc`,
 /// cued at `cue`: the pair's saved mix first, then the outgoing track's
 /// imported fade-out point, then its phrases. None when the outgoing track
@@ -317,6 +329,17 @@ mod tests {
         let (out, op) = track(96.0, &[(0.0, Intro), (64.0, Outro), (72.0, Breakdown)]);
         let p = plan(&out, &op, out.duration, &inc, &ip, 0.0, None).unwrap();
         assert_eq!((p.start, p.swap), (128.0, Some(144.0)));
+    }
+
+    #[test]
+    fn the_intro_counts_from_bar_one() {
+        // Bar 1 half a second in: the intro runs from 0:00 to bar 17.
+        let (mut t, _) = track(120.0, &[]);
+        t.bpm = 96.57;
+        t.first_beat = 0.5;
+        let bar = 240.0 / 96.57;
+        assert_eq!(phrase_bars(&t, 0.0, 0.5 + 16.0 * bar), 16.0);
+        assert_eq!(phrase_bars(&t, 0.5 + 16.0 * bar, 0.5 + 48.0 * bar), 32.0);
     }
 
     #[test]

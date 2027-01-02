@@ -13,11 +13,11 @@ path = "src/main.rs"
 [dependencies]
 opendj-control = { path = "../control" }
 opendj-controllers = { path = "../controllers" }
-# The Automix status line is made of translatable sentences (app/src/automix.rs).
+# The Automix status line is made of translatable sentences (src/automix.rs).
 opendj-i18n = { path = "../i18n" }
 # Without Whisper: word-timed lyrics aren't part of the iPad build.
 opendj-engine = { path = "../engine", default-features = false }
-# Pure app logic shared with the desktop (Automix phrase plans, beat counter).
+# Pure app logic shared with the desktop (Automix, phrase plans, beat counter).
 opendj-app-core = { path = "../app-core" }
 # Audio plugins (AUv3 on iPadOS), run inside the app (see src/plugins.rs).
 opendj-plugin-host = { path = "../plugin-host", default-features = false }
@@ -49,10 +49,6 @@ block2 = "0.6"
 objc2 = "0.6"
 objc2-ui-kit = { version = "0.3", default-features = false, features = ["std", "UIApplication", "UIResponder", "UIDocumentPickerViewController", "UIViewController", "UIView", "UIWindow", "UIScene", "UIWindowScene", "objc2-uniform-type-identifiers"] }
 objc2-uniform-type-identifiers = { version = "0.3", default-features = false, features = ["std", "UTType", "UTCoreTypes"] }
-
-[dev-dependencies]
-# The shared Automix's tests write test tracks.
-hound = "3"
 
 [build-dependencies]
 slint-build = "~1.18"
