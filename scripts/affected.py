@@ -12,8 +12,11 @@ request; `main` always runs everything.
 
 A crate is affected when one of its files changed, when a crate it depends
 on is affected, or when it reads a changed file of another crate (see
-`file_reads`). Anything this can't place with certainty answers `all`: a
-file outside `crates/`, a manifest, a build script.
+`file_reads`). A change to a crate's `Cargo.toml` or to `Cargo.lock` is
+read from the dependency graph before and after: a crate is affected when
+anything it is built from changed version, features or dependencies.
+Anything this can't place with certainty answers `all`: a file outside
+`crates/` (the root `Cargo.toml` among them).
 
 `--test` runs what CI's workspace test step runs, cut down to the affected
 crates. It still builds every crate's tests with the one `cargo test`
@@ -25,8 +28,10 @@ dependency features and rebuild half the tree.
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -43,12 +48,68 @@ OUTSIDE = re.compile(r'"/?((?:\.\./)+[A-Za-z0-9_./-]*)"')
 FROM_TOP = re.compile(r'"[^"\n]*?\b((?:crates|website|docs)/[A-Za-z0-9_-]+(?:/[A-Za-z0-9_./-]*)?)"')
 
 
-def metadata():
+def metadata(root=ROOT):
     out = subprocess.run(
         ["cargo", "metadata", "--format-version", "1", "--locked"],
-        cwd=ROOT, check=True, capture_output=True, text=True,
+        cwd=root, check=True, capture_output=True, text=True,
     ).stdout
     return json.loads(out)
+
+
+def graph(meta):
+    """Every package the workspace is built from -> (its features, its
+    dependencies), with the checkout's own path taken out of the names so
+    two checkouts compare."""
+    here = "file://" + meta["workspace_root"]
+    plain = lambda pkg: pkg.replace(here, "")
+    return {
+        plain(node["id"]): (
+            tuple(sorted(node["features"])),
+            tuple(sorted(plain(dep["pkg"]) for dep in node["deps"])),
+        )
+        for node in meta["resolve"]["nodes"]
+    }
+
+
+def graph_at(ref):
+    """The graph of commit `ref`, read from a checkout of its own."""
+    tmp = tempfile.mkdtemp(prefix="affected-")
+    try:
+        subprocess.run(
+            ["git", "worktree", "add", "--quiet", "--detach", tmp, ref],
+            cwd=ROOT, check=True, capture_output=True,
+        )
+        return graph(metadata(tmp))
+    finally:
+        subprocess.run(
+            ["git", "worktree", "remove", "--force", tmp], cwd=ROOT, capture_output=True
+        )
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def rebuilt(base, head, meta):
+    """Names of the workspace crates that are built from something that
+    differs between `base` and `head`: a dependency's version, its
+    features, or what it depends on in turn. `meta` is the checked-out
+    tree's, used as it is when `head` is what is checked out."""
+    commit = lambda ref: subprocess.run(
+        ["git", "rev-parse", ref + "^{commit}"], cwd=ROOT, capture_output=True, text=True
+    ).stdout.strip()
+    before = graph_at(base)
+    after = graph(meta) if commit(head) == commit("HEAD") else graph_at(head)
+    differs = {pkg for pkg in after if before.get(pkg) != after[pkg]}
+    # Upwards: whatever depends on a package that differs, differs.
+    grew = True
+    while grew:
+        grew = False
+        for pkg, (_, deps) in after.items():
+            if pkg not in differs and differs.intersection(deps):
+                differs.add(pkg)
+                grew = True
+    here = "file://" + meta["workspace_root"]
+    members = {p["id"].replace(here, ""): p["name"]
+               for p in meta["packages"] if p["id"] in set(meta["workspace_members"])}
+    return {members[pkg] for pkg in differs if pkg in members}
 
 
 def workspace(meta):
@@ -110,8 +171,18 @@ def owner(path, crates):
     return best
 
 
-def affected(files, crates, reads, explain=lambda *_: None):
+def affected(files, crates, reads, explain=lambda *_: None, built_from=None):
+    """`built_from` answers which crates a manifest or lock file change
+    reaches (see `rebuilt`); without it such a change answers all."""
     hit = {}
+    if built_from and any(os.path.basename(f) in ("Cargo.toml", "Cargo.lock") for f in files):
+        try:
+            names = built_from()
+        except (subprocess.CalledProcessError, OSError) as err:
+            explain(f"all: could not read the dependencies before the change ({err})")
+            return None
+        for name in sorted(names):
+            hit[name] = "is built from a dependency that changed"
     for path in files:
         if IGNORED.search(path):
             continue
@@ -121,8 +192,14 @@ def affected(files, crates, reads, explain=lambda *_: None):
         if path.startswith(tuple(r + "/" for r in READ_ONLY_BY_NAME)):
             continue
         name = owner(path, crates)
-        if name is None or os.path.basename(path) in ("Cargo.toml", "build.rs"):
-            explain(f"all: {path} is outside the crates, a manifest or a build script")
+        if built_from and (path == "Cargo.lock" or (name and path.endswith("/Cargo.toml"))):
+            # Read from the dependency graph above. A manifest says more
+            # than dependencies (its targets, its lints), so its crate too.
+            if name:
+                hit.setdefault(name, path)
+            continue
+        if name is None or os.path.basename(path) == "Cargo.toml":
+            explain(f"all: {path} is outside the crates or a manifest")
             return None
         hit.setdefault(name, path)
     for name, why in hit.items():
@@ -215,15 +292,24 @@ def main(argv):
         explain = lambda line: print(line, file=sys.stderr)
     test = "--test" in argv
     argv = [a for a in argv if a != "--test"]
+    base = None
     if argv and argv[0] == "--files":
         files = argv[1:]
     elif argv:
-        files = changed(argv[0], argv[1] if len(argv) > 1 else "HEAD")
+        head = argv[1] if len(argv) > 1 else "HEAD"
+        files = changed(argv[0], head)
+        # Where the two parted; the base itself where history is too shallow.
+        found = subprocess.run(
+            ["git", "merge-base", argv[0], head], cwd=ROOT, capture_output=True, text=True
+        )
+        base = found.stdout.strip() if found.returncode == 0 else argv[0]
     else:
         print(__doc__, file=sys.stderr)
         return 2
-    crates = workspace(metadata())
-    names = affected(files, crates, file_reads(crates), explain)
+    meta = metadata()
+    crates = workspace(meta)
+    built_from = (lambda: rebuilt(base, head, meta)) if base else None
+    names = affected(files, crates, file_reads(crates), explain, built_from)
     if test:
         return run_tests(names, crates)
     print("all" if names is None else "\n".join(names))

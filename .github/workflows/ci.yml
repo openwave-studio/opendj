@@ -171,7 +171,7 @@ jobs:
         run: |
           echo $$ | sudo tee /sys/fs/cgroup/app-build/cgroup.procs
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
-            python3 scripts/affected.py --explain --test --files crates/skin/src/lib.rs crates/mapping/src/lib.rs crates/remote/src/lib.rs
+            python3 scripts/affected.py --explain --test HEAD^1 HEAD
           else
             cargo test --workspace --exclude opendj --exclude opendj-ui
           fi
