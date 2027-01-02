@@ -9,12 +9,23 @@ use crate::KEYBOARD_SEMITONES;
 
 const SR: f64 = 48_000.0;
 
+/// The first demo track at `bpm`, `seconds` long. Preparing one analyses
+/// it, so each kind is prepared once and every test gets its own copy.
 fn short_track(bpm: f64, seconds: f64) -> Arc<Track> {
-    let mut t = (*synth::sample_library()[0]).clone();
-    t.bpm = bpm;
-    t.first_beat = 0.1;
-    t.duration = seconds;
-    Arc::new(prepare(&t).unwrap())
+    type Made = std::collections::HashMap<(u64, u64), Track>;
+    static MADE: std::sync::Mutex<Option<Made>> = std::sync::Mutex::new(None);
+    let mut made = MADE.lock().unwrap_or_else(|e| e.into_inner());
+    let track = made
+        .get_or_insert_with(Made::new)
+        .entry((bpm.to_bits(), seconds.to_bits()))
+        .or_insert_with(|| {
+            let mut t = (*synth::sample_library()[0]).clone();
+            t.bpm = bpm;
+            t.first_beat = 0.1;
+            t.duration = seconds;
+            prepare(&t).unwrap()
+        });
+    Arc::new(track.clone())
 }
 
 /// Runs the engine for `seconds`, returning the peak output level.

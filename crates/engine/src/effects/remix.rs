@@ -676,7 +676,7 @@ mod tests {
     fn setup() -> (std::sync::Arc<ControlRegistry>, RemixControls, RemixDeck) {
         let reg = ControlRegistry::new();
         let c = RemixControls::new(&reg, 1);
-        (reg, c, RemixDeck::new(SR, crate::kits::build(SR).into()))
+        (reg, c, RemixDeck::new(SR, crate::kits::build(SR)))
     }
 
     fn run(deck: &mut RemixDeck, c: &RemixControls, x: &[[f32; 2]]) -> Vec<[f32; 2]> {

@@ -258,10 +258,7 @@ impl Drums {
     /// Kit `name` (one of [`kits::KITS`]) at the engine's `rate`.
     pub fn new(name: &str, rate: f64, gain: f32) -> Drums {
         let all = kits::build(rate);
-        let kit = all
-            .into_iter()
-            .find(|k| k.name == name)
-            .expect("kit exists");
+        let kit = all.iter().find(|k| k.name == name).expect("kit exists");
         Drums {
             sounds: kit.sounds.iter().map(|s| s.sample.clone()).collect(),
             voices: [DrumVoice::default(); DRUM_VOICES],
