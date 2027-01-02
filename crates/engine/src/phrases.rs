@@ -1058,10 +1058,11 @@ pub fn harmony_novelty(f: &BarFeatures) -> Vec<f32> {
 }
 
 /// Candidate phrase periods are whole bars, from 4 to 32, with at least
-/// three repeats in the track; the smallest strong period wins a near tie
-/// among the candidates (4 over 8 over 16).
+/// three repeats in the track; a shorter period wins when it is nearly as
+/// strong as a multiple of itself (4 over 8 over 16), so a harmonic of the
+/// real period does not replace it.
 const PERIOD_SCORE: f32 = 0.35;
-const PERIOD_NEAR: f32 = 0.98;
+const PERIOD_NEAR: f32 = 0.9;
 /// Strong changes needed on one place in the period before it counts.
 const PERIOD_CHANGES: usize = 3;
 /// A change below this share of the strongest one is not a boundary.
@@ -1174,7 +1175,7 @@ pub fn period_estimate(f: &BarFeatures) -> PeriodEstimate {
             on_phase[bar % p] += 1;
         }
         let on_one = on_phase.iter().copied().max().unwrap_or(0);
-        if on_one < PERIOD_CHANGES || on_one * 2 < events.len() {
+        if on_one < PERIOD_CHANGES {
             continue;
         }
         let (mut dot, mut ea, mut eb) = (0.0f32, 0.0f32, 0.0f32);
@@ -1193,13 +1194,16 @@ pub fn period_estimate(f: &BarFeatures) -> PeriodEstimate {
     if candidates.is_empty() {
         return PeriodEstimate::none();
     }
-    let best = candidates[0].score;
+    let best = candidates[0];
     let chosen = candidates
         .iter()
         .copied()
-        .filter(|c| c.score >= best * PERIOD_NEAR)
+        .filter(|c| {
+            c.score >= best.score * PERIOD_NEAR
+                && (c.period == best.period || best.period.is_multiple_of(c.period))
+        })
         .min_by_key(|c| c.period)
-        .unwrap_or(candidates[0]);
+        .unwrap_or(best);
     PeriodEstimate {
         period: Some(chosen.period),
         confidence: chosen.score,
@@ -1546,6 +1550,58 @@ mod tests {
         let p = detect_bars(&f, &Params::default());
         let cuts = cut_bars(&p);
         assert_eq!(cuts, [0, 18, 31, 40, 53], "{p:?}");
+    }
+
+    #[test]
+    fn many_irregular_changes_have_no_period() {
+        // Ten changes at uneven spacing, so no whole-bar period recurs on
+        // one phase with enough support.
+        let lengths = [7usize, 9, 5, 11, 6, 8, 13, 4, 10, 7];
+        let mut levels = Vec::new();
+        for (section, &len) in lengths.iter().enumerate() {
+            let level = if section % 2 == 0 {
+                [0.2, 0.3, 0.3]
+            } else {
+                [1.0, 1.0, 1.0]
+            };
+            levels.extend(vec![level; len]);
+        }
+        let f = features(levels, vec![0.0; 80]);
+        assert_eq!(period_estimate(&f).period, None);
+        assert!(detect_bars(&f, &Params::default()).len() >= 2);
+    }
+
+    #[test]
+    fn period_ignores_scattered_extra_changes_and_harmonics() {
+        // 16-bar sections with a small swell inside each (two extra
+        // changes per section), and a 128-bar track where the 32-bar
+        // harmonic repeats too: the measured period is still 16.
+        let mut levels = Vec::new();
+        for section in 0..8 {
+            let base = if section % 2 == 0 { 0.2 } else { 1.0 };
+            for bar in 0..16 {
+                let swell = if (4..8).contains(&bar) { 0.3 } else { 0.0 };
+                let level = if section % 2 == 0 {
+                    base + swell
+                } else {
+                    base - swell
+                };
+                levels.push([level, level, level]);
+            }
+        }
+        let f = features(levels, vec![0.0; 128]);
+        assert_eq!(phrase_period(&f), Some(16));
+        let p = detect_bars(
+            &f,
+            &Params {
+                snap: false,
+                ..Params::default()
+            },
+        );
+        let cuts = cut_bars(&p);
+        for &cut in cuts.iter().skip(1) {
+            assert!(cut % 16 == 0, "cut {cut} off the 16-bar grid: {cuts:?}");
+        }
     }
 
     #[test]
