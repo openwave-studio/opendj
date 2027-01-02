@@ -1374,6 +1374,11 @@ impl Outputs {
         self.engine.lock().ok()?.set_session(source)
     }
 
+    /// The sample rate the engine runs at.
+    pub(crate) fn rate(&self) -> f64 {
+        self.rate
+    }
+
     /// Deck `deck` reads timecode as `setup` says, or not at all (see
     /// [`crate::vinyl`]). The decoder is made here, off the audio thread,
     /// and the old one dropped here too.

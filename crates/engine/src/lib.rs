@@ -139,7 +139,7 @@ pub use track::{
     MarkerKind, OverviewSlice, Protection, Source, Track, TrackTag, Waveform, WaveformBin,
     MEMORY_CUE, WAVEFORM_RATE,
 };
-pub use vinyl::VinylSetup;
+pub use vinyl::{VinylFault, VinylFound, VinylSetup};
 pub use visual::VisualPositions;
 
 /// The tracks currently loaded on each deck, with their audio, readable by the
@@ -437,6 +437,15 @@ impl AudioEngine {
     /// for an unknown timecode, and in openDJ Lite, which has no decoder.
     pub fn set_vinyl(&self, deck: usize, setup: Option<&VinylSetup>) -> Result<(), String> {
         self.output.borrow().set_vinyl(deck, setup)
+    }
+
+    /// Starts keeping a second and a half of deck `deck`'s timecode input
+    /// for [`vinyl::heard`] and [`vinyl::detect`], and gives its sample
+    /// rate.
+    pub fn vinyl_listen(&self, deck: usize) -> u32 {
+        let rate = self.output.borrow().rate().round() as u32;
+        vinyl::listen(deck, rate as usize * 3 / 2);
+        rate
     }
 
     /// The timecodes this build reads: each name for [`VinylSetup`] and its

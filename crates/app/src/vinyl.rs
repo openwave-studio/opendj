@@ -151,6 +151,10 @@ pub struct DeckVinyl {
     pub mode: u8,
     /// `vinylcontrol_cueing`: 0 off, 1 cue point, 2 hot cue.
     pub cueing: u8,
+    /// Cable faults found on the input and put right: left and right
+    /// swapped, one side's wires reversed.
+    pub swapped: bool,
+    pub reversed: bool,
 }
 
 impl Default for DeckVinyl {
@@ -163,6 +167,8 @@ impl Default for DeckVinyl {
             lead_in: 0.0,
             mode: 0,
             cueing: 0,
+            swapped: false,
+            reversed: false,
         }
     }
 }
@@ -175,6 +181,8 @@ impl DeckVinyl {
             rpm45: self.rpm45,
             phono: self.phono,
             lead_in: self.lead_in,
+            swapped: self.swapped,
+            reversed: self.reversed,
         }
     }
 
@@ -192,6 +200,8 @@ impl DeckVinyl {
             lead_in: v["lead_in"].as_f64().unwrap_or(d.lead_in).max(0.0),
             mode: v["mode"].as_u64().unwrap_or(0).min(2) as u8,
             cueing: v["cueing"].as_u64().unwrap_or(0).min(2) as u8,
+            swapped: v["swapped"].as_bool().unwrap_or(d.swapped),
+            reversed: v["reversed"].as_bool().unwrap_or(d.reversed),
         }
     }
 
@@ -204,6 +214,8 @@ impl DeckVinyl {
             "lead_in": self.lead_in,
             "mode": self.mode,
             "cueing": self.cueing,
+            "swapped": self.swapped,
+            "reversed": self.reversed,
         })
     }
 }
@@ -377,6 +389,8 @@ mod tests {
             lead_in: 5.0,
             mode: 1,
             cueing: 2,
+            swapped: true,
+            reversed: true,
         };
         assert_eq!(DeckVinyl::from_json(&v.to_json()), v);
         assert_eq!(DeckVinyl::from_json(&Value::Null), DeckVinyl::default());

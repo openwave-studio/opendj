@@ -40,11 +40,11 @@ A deck set to timecode SHALL follow the speed, direction and position of the vin
 - **THEN** the track plays on from where it was
 
 #### Scenario: Timecode found by itself
-- **WHEN** vinyl control is switched on with a record turning
-- **THEN** the deck finds which timecode is on it and whether it turns at 33 or 45, and reads it through swapped or reversed cables
+- **WHEN** Detect is pressed on the Vinyl tab with the deck's record playing forward
+- **THEN** the deck is set to the timecode on it, 33 or 45 and phono or line level, and reads it through swapped or reversed cables, which the tab names
 
 #### Scenario: Wrong input level
-- **WHEN** a timecode input is so loud that it clips, or one of its sides is much quieter than the other
+- **WHEN** Detect is pressed and the timecode input is so loud that it clips, or one of its sides is much quieter than the other
 - **THEN** the Vinyl tab says which, and what to check
 
 #### Scenario: Wireless signal lost

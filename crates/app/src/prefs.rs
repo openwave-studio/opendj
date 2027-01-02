@@ -928,6 +928,13 @@ pub struct Prefs {
     vinyl_note: String,
     /// Each deck's `vinylcontrol_status` as last shown.
     vinyl_shown: [f64; NUM_DECKS],
+    /// Detect is listening to this deck's input, since then.
+    vinyl_listening: Option<vinyl::Listening>,
+    /// `vinyl_note` is shown without the deck's state in front of it.
+    vinyl_alone: bool,
+    /// What Detect found on a deck, from the thread that worked it out.
+    vinyl_found_tx: Sender<vinyl::Found>,
+    vinyl_found_rx: Receiver<vinyl::Found>,
 }
 
 /// One inputs-table row's menus: its role, the devices ("" for None), and
@@ -941,6 +948,9 @@ pub struct InputHooks {
     /// Sets deck N's timecode vinyl up again as saved (see
     /// [`crate::vinyl::apply_deck`]).
     pub vinyl: Box<dyn Fn(usize) -> Result<(), String>>,
+    /// Starts keeping deck N's timecode input for Detect and gives its
+    /// sample rate (see [`opendj_engine::AudioEngine::vinyl_listen`]).
+    pub vinyl_listen: Box<dyn Fn(usize) -> u32>,
 }
 
 impl Prefs {
@@ -960,6 +970,7 @@ impl Prefs {
         let (chosen_tx, chosen_rx) = mpsc::channel();
         let (tested_tx, tested_rx) = mpsc::channel();
         let (backup_tx, backup_rx) = mpsc::channel();
+        let (vinyl_found_tx, vinyl_found_rx) = mpsc::channel();
         // An add-on that works behind one of openDJ's own services (see
         // `SearchSource::catalog`) shows as that service, not on its own.
         let mut behind_services = Vec::new();
@@ -1045,6 +1056,10 @@ impl Prefs {
             vinyl_deck: 0,
             vinyl_note: String::new(),
             vinyl_shown: [0.0; NUM_DECKS],
+            vinyl_listening: None,
+            vinyl_alone: false,
+            vinyl_found_tx,
+            vinyl_found_rx,
         }));
         let p = prefs.clone();
         g.on_changed(move || p.borrow_mut().shown());
